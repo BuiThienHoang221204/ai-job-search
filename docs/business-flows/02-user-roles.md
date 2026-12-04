@@ -7,18 +7,24 @@
 
 | Actor | Loại | Định danh trong code | Mô tả |
 |---|---|---|---|
-| Khách | Người | Request không có token hợp lệ | Chỉ gọi được route `@Public()`: xem tin công khai, tra lương, ngân hàng câu hỏi, đọc bản tìm hiểu công ty, đăng ký/đăng nhập |
+| Khách | Người | Request không có token hợp lệ | Chỉ gọi được route `@Public()`: xem tin công khai và gợi ý tìm kiếm, tra lương, báo cáo thị trường, ngân hàng câu hỏi, đọc bản tìm hiểu công ty, **chấm CV** (route công khai duy nhất gọi model), đăng ký/đăng nhập/nhập mã xác minh |
 | Người dùng (USER) | Người | `User.role = USER` | Người tìm việc. Mọi dữ liệu cá nhân khoá theo `userId` lấy từ token |
 | Quản trị viên (ADMIN) | Người | `User.role = ADMIN` | Vận hành: kho tin, quét, danh bạ kỹ năng, hàng đợi, sức khoẻ AI, tài khoản. **Cũng là một USER**: có hồ sơ và dùng được mọi tính năng người dùng |
 | Cron quét tin `scrape.nightly` | Hệ thống | [scrape-cron.service.ts](../../server/src/modules/scraper/services/scrape-cron.service.ts) | 23:00 giờ VN, tạo `ScrapeRun` không chủ (`userId = null`) cho mỗi portal |
 | Cron nhặt việc rơi `reconcile.stuck-work` | Hệ thống | [reconcile-cron.service.ts](../../server/src/modules/reconcile/services/reconcile-cron.service.ts) | Mỗi 10 phút, xếp lại hoặc đánh `FAILED` việc kẹt |
-| Cron kiểm model `ai.healthcheck` *(2026-10-19, chưa commit)* | Hệ thống | [model-health.service.ts](../../server/src/modules/ai/services/model-health.service.ts) | Lúc khởi động và 23:35, probe các model để dựng bể model |
+| Cron kiểm model `ai.healthcheck` *(2026-10-19)* | Hệ thống | [model-health.service.ts](../../server/src/modules/ai/services/model-health.service.ts) | Lúc khởi động và 23:35, probe các model để dựng bể model |
+| Cron nhắc học `learning.study-reminder` *(2026-10-23)* | Hệ thống | [study-reminder.service.ts](../../server/src/modules/upskill/services/study-reminder.service.ts) | Mỗi 15 phút, đẩy Web Push cho người có giờ học sau đó 15 phút |
+| Cron báo tin mới *(2026-10-25)* | Hệ thống | [job-alert.service.ts](../../server/src/modules/jobs/job-alert.service.ts) | 07:30 giờ VN, đẩy Web Push tin mới phù hợp và tin của công ty đang theo dõi |
+| Cron blacklist model `ai.blacklist-regen` *(2026-11-01)* | Hệ thống | [model-blacklist.service.ts](../../server/src/modules/ai/services/model-blacklist.service.ts) | Dựng lại danh sách model chết từ `ai_calls` 7 ngày; mặc định TẮT (`BLACKLIST_REGEN_SCHEDULE` rỗng) |
 | Worker hàng đợi | Hệ thống | 11 processor pg-boss ([08-background-jobs.md](./08-background-jobs.md)) | Thực thi việc nền thay mặt người dùng đã tạo bản ghi |
 | Script vận hành | Người vận hành (dòng lệnh) | `server/scripts/*.mjs` | Seed demo, nạp/làm giàu ngân hàng câu hỏi, crawl bảng lương, backfill. Chạy thẳng vào DB, không qua API |
-| Portal tuyển dụng | Hệ thống ngoài | `.agents/skills/<portal>-search/` | 11 nguồn tin bị gọi qua CLI ([07-integrations.md](./07-integrations.md)) |
-| Gateway model | Hệ thống ngoài | `modules/ai/providers/*` | 7 lõi model OpenAI-compatible |
+| Portal tuyển dụng | Hệ thống ngoài | `.agents/skills/<portal>-search/` | 10 nguồn tin bị gọi qua CLI (`careerlink` đã gỡ 2026-10-22) ([07-integrations.md](./07-integrations.md)) |
+| Gateway model | Hệ thống ngoài | `modules/ai/providers/*` | 9 lõi model OpenAI-compatible |
+| Dịch vụ push của trình duyệt | Hệ thống ngoài | [push.service.ts](../../server/src/modules/push/push.service.ts) | Nhận Web Push của nhắc học và báo tin mới ([09-notifications.md](./09-notifications.md)) |
+| Resend | Hệ thống ngoài | [mail.service.ts](../../server/src/modules/auth/services/mail.service.ts) | Nhận mã xác minh email để gửi tới người đăng ký |
+| Tiện ích Chrome | Người (qua ext token) | `typ = ext` trong [jwt-payload.ts](../../server/src/modules/auth/jwt-payload.ts) | Chính người dùng đó, nhưng chỉ gọi được `/api/ext/*` ([ext.md](./modules/ext.md), [ADR 0022](../adr/0022-ext-token-tien-ich.md)) |
 
-Không có webhook vào: không actor ngoài nào gọi ngược vào hệ thống ([09-notifications.md](./09-notifications.md)).
+Không có webhook vào: không actor ngoài nào gọi ngược vào hệ thống. Chiều đi có hai kênh đẩy (Web Push, email mã xác minh) — [09-notifications.md](./09-notifications.md).
 
 ## 2. Vai trò tài khoản
 
@@ -60,6 +66,11 @@ Ký hiệu: ✅ được · ❌ bị chặn · 👁 chỉ đọc · — không �
 | Phỏng vấn thử | ❌ | ✅ | ✅ | — |
 | Lộ trình học, báo cáo upskill | ❌ | ✅ | ✅ | Worker `upskill.report` |
 | Dashboard | ❌ | ✅ | ✅ | — |
+| Chấm CV cho khách (`POST /api/cv-check`, gọi model) *(2026-10-27)* | ✅ (trần 10/khách/ngày, 100/ngày) | ✅ | ✅ | — |
+| Báo cáo thị trường công khai (`/api/public/market`) | 👁 | 👁 | 👁 | — |
+| Mời bạn bè, nhận phút giọng nói thưởng | ❌ | ✅ | ✅ | — |
+| Bật/tắt nhắc học và báo tin mới, đăng ký thiết bị nhận push | ❌ | ✅ | ✅ | Cron `learning.study-reminder`, cron báo tin mới |
+| Tiện ích Chrome (`/api/ext/*`, ext token riêng) *(2026-11-01)* | ❌ | ✅ | ✅ | — |
 | Quét tin theo yêu cầu, nạp lại portal | ❌ | ❌ | ✅ | Cron `scrape.nightly` |
 | Console quản trị (`/api/admin/**`), `/api/skills`, `/api/queue/stats` | ❌ | ❌ | ✅ | — |
 | Đổi vai trò tài khoản | ❌ | ❌ | ✅ | `pnpm db:seed` (dev) |

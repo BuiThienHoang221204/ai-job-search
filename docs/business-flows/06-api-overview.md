@@ -23,10 +23,10 @@
 
 | Module | Tiền tố | Số endpoint | Vai trò |
 |---|---|---|---|
-| [auth](./modules/auth.md#9-api-mapping) | `/api/auth` | 6 | Public + USER |
+| [auth](./modules/auth.md#9-api-mapping) | `/api/auth` | 9 | Public + USER |
 | [profile](./modules/profile.md#9-api-mapping) | `/api/profile` | 4 | USER |
 | [cv-import](./modules/cv-import.md#9-api-mapping) | `/api/profile-drafts` | 8 | USER |
-| [jobs](./modules/jobs.md#9-api-mapping) | `/api/jobs`, `/api/public/jobs` | 7 | USER + Public |
+| [jobs](./modules/jobs.md#9-api-mapping) | `/api/jobs`, `/api/public/jobs` | 8 | USER + Public |
 | [job-scraping](./modules/job-scraping.md#9-api-mapping) | `/api/scrape` | 2 | ADMIN |
 | [matching](./modules/matching.md#9-api-mapping) | `/api/matches` | 7 | USER + ADMIN |
 | [applications](./modules/applications.md#9-api-mapping) | `/api/applications` | 5 | USER |
@@ -40,12 +40,12 @@
 | [market](./modules/market.md#9-api-mapping) | `/api/public/market` | 2 | Public |
 | [cv-check](./modules/cv-check.md#9-api-mapping) | `/api/cv-check` | 1 | Public |
 | [referrals](./modules/referrals.md#9-api-mapping) | `/api/referrals` | 1 | USER |
-| [ext](./modules/ext.md#9-api-mapping) | `/api/ext` | 7 | Khách + USER (ext token) |
+| [ext](./modules/ext.md#9-api-mapping) | `/api/ext` | 14 | Khách + USER (ext token) |
 | [dashboard](./modules/dashboard.md#9-api-mapping) | `/api/dashboard` | 2 | USER |
 | [admin-console](./modules/admin-console.md#9-api-mapping) | `/api/admin` | 28 | ADMIN |
 | [ai-platform](./modules/ai-platform.md#9-api-mapping) | `/api/admin/ai/models`, `/api/skills` | 4 | ADMIN |
 | [platform-operations](./modules/platform-operations.md#9-api-mapping) | `/api/health`, `/api/queue/stats` | 2 | Public + ADMIN |
-| **Tổng** | | **138** | |
+| **Tổng** | | **149** | |
 
 ## 3. Bảng tra cứu nhanh toàn bộ endpoint
 
@@ -196,8 +196,8 @@
 | 141 | GET | /api/admin/users | ADMIN | Danh sách tài khoản | AdminUsersController#list | [admin-console](./modules/admin-console.md#9-api-mapping) |
 | 142 | GET | /api/admin/users/:id | ADMIN | Chi tiết tài khoản + mức dùng AI | AdminUsersController#detail | [admin-console](./modules/admin-console.md#9-api-mapping) |
 | 143 | PUT | /api/admin/users/:id/role | ADMIN | Đổi vai trò | AdminUsersController#updateRole | [admin-console](./modules/admin-console.md#9-api-mapping) |
-| 144 | GET | `/api/admin/ai/models/health` *(2026-10-19, chưa commit)* | ADMIN | Xem bể model, độ trễ probe, model đang cách ly | `ModelHealthController#status` | [ai-platform](./modules/ai-platform.md#9-api-mapping) |
-| 145 | POST | `/api/admin/ai/models/health-check` *(2026-10-19, chưa commit)* | ADMIN | Chạy kiểm tra model ở nền, trả ngay trạng thái | `ModelHealthController#check` | [ai-platform](./modules/ai-platform.md#9-api-mapping) |
+| 144 | GET | `/api/admin/ai/models/health` *(2026-10-19)* | ADMIN | Xem bể model, độ trễ probe, model đang cách ly | `ModelHealthController#status` | [ai-platform](./modules/ai-platform.md#9-api-mapping) |
+| 145 | POST | `/api/admin/ai/models/health-check` *(2026-10-19)* | ADMIN | Chạy kiểm tra model ở nền, trả ngay trạng thái | `ModelHealthController#check` | [ai-platform](./modules/ai-platform.md#9-api-mapping) |
 | 146 | GET | `/api/skills` | ADMIN | Liệt kê skill đang nạp | `SkillsController#list` | [ai-platform](./modules/ai-platform.md#9-api-mapping) |
 | 147 | POST | `/api/skills/reload` | ADMIN | Nạp lại skill từ đĩa | `SkillsController#reload` | [ai-platform](./modules/ai-platform.md#9-api-mapping) |
 | 148 | GET | `/api/health` | Public (`@SkipThrottle`) | Liveness probe | `HealthController#live` ([health.controller.ts:18](../../server/src/modules/health/health.controller.ts#L18)) | [platform-operations](./modules/platform-operations.md#9-api-mapping) |
@@ -214,7 +214,12 @@ sequenceDiagram
   participant FE as "Careelot FE"
   participant API
   FE->>API: "POST /api/auth/register"
-  API-->>FE: "201 {user} + cookie"
+  API-->>FE: "202 {verificationRequired, email} — CHƯA tạo tài khoản, đã gửi mã 6 số"
+  opt "Chưa nhận được thư"
+    FE->>API: "POST /api/auth/resend-code {email}"
+  end
+  FE->>API: "POST /api/auth/verify-code {email, code}"
+  API-->>FE: "200 {user} + cookie — tài khoản được tạo ở bước này"
   FE->>API: "GET /api/auth/me"
   FE->>API: "POST /api/profile/quick-start {occupationCode, subOccupationCodes, preferredProvinces, experienceLevel}"
   alt "Có CV PDF"

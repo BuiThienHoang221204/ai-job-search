@@ -7,9 +7,11 @@
 
 | # | Dịch vụ | Mục đích nghiệp vụ | Chiều | Module | Cấu hình |
 |---|---|---|---|---|---|
-| 1 | Gateway model (8 lõi OpenAI-compatible) | Mọi tác vụ AI: chấm điểm, rút yêu cầu, viết tài liệu, đọc CV, phỏng vấn, upskill, tìm hiểu công ty, phân loại kỹ năng | Đi | [ai-platform](./modules/ai-platform.md#15-integrations) | `MODEL_*`, `AI_*`, khoá từng lõi |
+| 1 | Gateway model (9 lõi OpenAI-compatible) | Mọi tác vụ AI: chấm điểm, rút yêu cầu, viết tài liệu, đọc CV, phỏng vấn, upskill, tìm hiểu công ty, phân loại kỹ năng | Đi | [ai-platform](./modules/ai-platform.md#15-integrations) | `MODEL_*`, `AI_*`, khoá từng lõi |
 | 2 | 10 portal tuyển dụng (qua CLI Bun) | Nguồn tin tuyển dụng | Đi | [job-scraping](./modules/job-scraping.md#15-integrations) | `PORTALS_DIR`, `SCRAPER_*` |
-| 3 | Serper (Google Search API) | Tìm trang review công ty | Đi | [company-research](./modules/company-research.md#15-integrations) | `SERPER_API_KEY`, `SERPER_URL`, `SERPER_MAX_RESULTS` |
+| 2b | ScrapingAnt, ZenRows (proxy) | Tải trang của portal chặn IP máy chủ: TopCV (chỉ ScrapingAnt từ 2026-11-23), Vieclam24h, `123job` *(2026-11-17)* | Đi | [job-scraping](./modules/job-scraping.md#15-integrations) | `SCRAPINGANT_API_KEY`, `ZENROWS_API_KEY`; xem [ADR 0005](../adr/0005-nguon-tin-portal.md) |
+| 3 | Tavily (Search API) — **nguồn chính** *(2026-10-22)* | Tìm trang review công ty | Đi | [company-research](./modules/company-research.md#15-integrations) | `TAVILY_API_KEY` (rỗng = bỏ qua, lùi về Serper), `TAVILY_URL`; miễn phí 1.000 lượt/tháng, hết thì HTTP 432 |
+| 3b | Serper (Google Search API) — **dự phòng** của Tavily | Tìm trang review công ty | Đi | [company-research](./modules/company-research.md#15-integrations) | `SERPER_API_KEY`, `SERPER_URL`, `SERPER_MAX_RESULTS` |
 | 4 | Web công khai (fetch HTML) | Đọc trang review công ty; bóc tin từ URL người dùng dán | Đi | [company-research](./modules/company-research.md), [documents](./modules/documents.md#15-integrations) | `AGENT_FETCH_TIMEOUT_MS`, `AGENT_FETCH_MAX_BYTES` |
 | 5 | Google Identity | Đăng nhập Google (kiểm ID token) | Đi | [auth](./modules/auth.md#15-integrations) | `GOOGLE_CLIENT_ID` (+ `NEXT_PUBLIC_GOOGLE_CLIENT_ID` ở FE) |
 | 6 | Cloudflare R2 (S3 API) | Lưu CV PDF gốc người dùng nộp; trình duyệt PUT thẳng qua URL ký sẵn, mở file gốc qua URL GET ký sẵn *(2026-10-27)* | Đi + Đến (trình duyệt) | [platform-operations](./modules/platform-operations.md#15-integrations), [cv-import](./modules/cv-import.md) | `R2_*` |
@@ -32,6 +34,7 @@
 |---|---|---|---|
 | `omniroute` | `http://localhost:20128/v1` (container `omniroute-service`) | `OMNIROUTE_API_KEY` (mặc định `public`) | Lõi mặc định (`MODEL_PROVIDER`), gom nhiều nhà cung cấp |
 | `opencode` | `OPENCODE_SERVICE_URL` (container `opencode-service` bọc `opencode run`) | `AI_API_KEY` | Bể main; cổng song song phía app `OPENCODE_APP_CONCURRENCY` (mặc định 2) |
+| `opencode-direct` | API của opencode.ai, không qua container | `AI_API_KEY` | Bể main, đứng **trước** `opencode` trong `MAIN_TASK_PROVIDERS`; cổng song song `OPENCODE_DIRECT_CONCURRENCY` (mặc định 5) |
 | `openrouter` | openrouter.ai | `OPENROUTER_API_KEY` (rỗng = bỏ qua lõi) | Bể main |
 | `groq` | `GROQ_BASE_URL` | `GROQ_API_KEY` | Bể fast (tác vụ người dùng đang chờ) |
 | `gemini` | `GOOGLE_GEMINI_BASE_URL` | `GOOGLE_GEMINI_API_KEY` | Bể fast |
@@ -39,15 +42,15 @@
 | `kilo` | kilo gateway | `KILO_API_KEY` (không bắt buộc) | Cuối chuỗi — mọi model free tự khai có thể huấn luyện trên prompt |
 | `motapis` | `https://motapis.com/v1` | `MOTAPIS_API_KEY` (rỗng = tắt) | Bể fast *(2026-11-05)* — free tier trần 2 request đồng thời |
 
-Cơ chế: `ModelChain` thử lần lượt các mắt xích trong ngân sách `AI_CHAIN_BUDGET_MS` (240 s); mỗi lượt 90–180 s tuỳ tác vụ; cầu dao cách ly model 15 phút sau 2 lỗi liên tiếp; bể model dựng bằng probe lúc khởi động và 23:35 *(2026-10-19, chưa commit)*. Mọi lượt gọi ghi một dòng `ai_calls`. Chi tiết: [ai-platform.md](./modules/ai-platform.md), ADR [0011](../adr/0011-do-truoc-khi-doan.md), [0012](../adr/0012-loi-model-va-chuoi-du-phong.md), [0013](../adr/0013-ep-dinh-dang-dau-ra.md), [0014](../adr/0014-token-va-cache-prompt.md).
+Cơ chế: `ModelChain` thử lần lượt các mắt xích trong ngân sách `AI_CHAIN_BUDGET_MS` (240 s); mỗi lượt 90–180 s tuỳ tác vụ; cầu dao cách ly model 15 phút sau 2 lỗi liên tiếp; bể model dựng bằng probe lúc khởi động và 23:35 *(2026-10-19)*. Mọi lượt gọi ghi một dòng `ai_calls`. Chi tiết: [ai-platform.md](./modules/ai-platform.md), ADR [0011](../adr/0011-do-truoc-khi-doan.md), [0012](../adr/0012-loi-model-va-chuoi-du-phong.md), [0013](../adr/0013-ep-dinh-dang-dau-ra.md), [0014](../adr/0014-token-va-cache-prompt.md).
 
 ### 2.2 Portal tuyển dụng
 
 10 portal, mỗi portal là thư mục `.agents/skills/<key>-search/` có `SKILL.md` + `cli/src/cli.ts`, quét động lúc khởi động: `123job`, `careerviet`, `itviec`, `joboko`, `linkedin`, `timviec`, `topcv`, `topdev`, `vieclam24h`, `vietnamworks`. Gọi bằng `bun run … search|detail`, timeout 60 s, stdout ≤ 8 MB; nhịp ≥ 3 s giữa hai lần gọi cùng portal; portal trả `BLOCKED` bị tạm dừng 30 phút. Tắt portal bằng `enabled: false` trong `SKILL.md`. Điều khoản sử dụng: [ADR 0006](../adr/0006-dieu-khoan-portal.md). Chi tiết: [job-scraping.md](./modules/job-scraping.md).
 
-### 2.3 Serper và web công khai
+### 2.3 Tìm kiếm web và web công khai
 
-3 truy vấn Serper (`gl=vn`, `hl=vi`) mỗi lần tìm hiểu công ty; đọc tối đa 5 trang, trang chỉ tính khi HTTP 2xx và ≥ 400 ký tự; chỉ địa chỉ công khai. Bóc tin từ URL (`POST /api/documents/job-from-url`) chặn 401/403/429/non-2xx, nội dung \< 800 ký tự, cắt 20.000 ký tự, không lưu. Chi tiết: [company-research.md](./modules/company-research.md), BR-DOC-33.
+3 truy vấn mỗi lần tìm hiểu công ty, mỗi truy vấn gọi **Tavily trước** (`search_depth=basic`, `country=vietnam`, `max_results=SERPER_MAX_RESULTS`); Tavily thiếu key, HTTP lỗi (gồm 432 hết hạn mức tháng) hay timeout thì lùi về **Serper** (`gl=vn`, `hl=vi`). Tavily trả 200 với 0 kết quả thì **không** gọi Serper (BR-CMP-26). Cả hai hỏng → danh sách rỗng, chỉ ghi log. Sau đó đọc tối đa 5 trang, trang chỉ tính khi HTTP 2xx và ≥ 400 ký tự; chỉ địa chỉ công khai. Bóc tin từ URL (`POST /api/documents/job-from-url`) chặn 401/403/429/non-2xx, nội dung \< 800 ký tự, cắt 20.000 ký tự, không lưu. Chi tiết: [company-research.md](./modules/company-research.md), BR-DOC-33.
 
 ### 2.4 In PDF
 

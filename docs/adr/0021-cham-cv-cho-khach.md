@@ -20,8 +20,10 @@ Ngày 2026-10-27: 24 giờ trước đó có 5.611 lượt gọi model, chỉ 50
 
 **Ngoại lệ cho quy tắc route công khai:** `POST /api/cv-check` là route `@Public()` duy nhất được gọi model, vì có đủ hai trần:
 
-- mỗi khách 4 lượt AI/ngày (`CV_CHECK_AI_PER_GUEST_PER_DAY`), khách nhận ra bằng HMAC-SHA256 của IP với `GUEST_KEY_SECRET` (rỗng thì dùng `JWT_SECRET`) — không lưu IP gốc;
-- toàn bộ khách 50 lượt/ngày (`CV_CHECK_AI_PER_DAY`).
+- mỗi khách 10 lượt AI/ngày (`CV_CHECK_AI_PER_GUEST_PER_DAY`), khách nhận ra bằng HMAC-SHA256 của IP với `GUEST_KEY_SECRET` (rỗng thì dùng `JWT_SECRET`) — không lưu IP gốc;
+- toàn bộ khách 100 lượt/ngày (`CV_CHECK_AI_PER_DAY`).
+
+*(Sửa 2026-12-04: ADR này viết ngày 2026-10-27 với dự tính 4 và 50; code ra mắt hôm sau (`2cf4377`) đã dùng 10 và 100 và chưa đổi từ đó. Hai số ở trên là số đang chạy.)*
 
 Ngày tính theo giờ Việt Nam. Hết lượt hoặc model lỗi thì vẫn trả điểm, do code tự tách dòng theo ký hiệu đầu dòng (`segmentByLayout`); lỗi model trả lại lượt đã giữ.
 
@@ -51,7 +53,7 @@ Không dòng nào trả về = hết lượt. Đã cân nhắc và bỏ:
 ## Hệ quả
 
 - Thêm route công khai gọi model khác thì phải có đủ hai trần như trên và ghi vào ADR này hoặc ADR mới.
-- Trần 50/ngày dùng chung bể model với người đăng nhập; mở rộng thì cần model trả phí hoặc key riêng cho khách — bảng đếm không phải nút thắt.
-- Không có cron dọn `usage_counters`: ≤ 51 dòng/ngày ở trần hiện tại. Làm khi trần tổng tăng lên hàng nghìn.
+- Trần 100/ngày dùng chung bể model với người đăng nhập; mở rộng thì cần model trả phí hoặc key riêng cho khách — bảng đếm không phải nút thắt.
+- `usage_counters` sinh ≤ 101 dòng/ngày ở trần hiện tại. Từ 2026-10-28 `RetentionService.purge()` (gọi trong cron `reconcile.stuck-work`) xoá dòng quá 90 ngày, nên bảng tự giới hạn ở khoảng 9.000 dòng mà không cần cron riêng.
 - Giới hạn theo IP chặn được người dùng bình thường bấm nhiều, không chặn được kẻ đổi IP — trần tổng là lớp giữ ngân sách. Lượng truy cập lớn thì thêm Cloudflare Turnstile/rate limit ở CDN.
 - Test ghim: `test/cv-check.e2e-spec.ts` (song song chỉ một request lọt khi còn một lượt; hết trần tổng không tạo dòng khách; AI lỗi trả lại lượt), `test/unit/modules/cv-check/cv-score.spec.ts`.

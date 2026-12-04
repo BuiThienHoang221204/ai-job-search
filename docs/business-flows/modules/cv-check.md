@@ -102,10 +102,10 @@ sequenceDiagram
 |---|---|---|---|---|
 | BR-CVC-01 | Điểm = tổng 8 phép kiểm bằng code: lớp chữ 15, không ký tự hỏng 10, email + số điện thoại 5; tỉ lệ dòng có số liệu 20 (đủ điểm từ 50%), mở đầu bằng động từ hành động 15, dòng ≤ 35 chữ 10; đủ mục Kinh nghiệm/Học vấn/Kỹ năng 15 (5 mỗi mục), 1–2 trang 10 *(2026-10-27)* | SV | ✅ | [cv-score.ts](../../../server/src/modules/cv-check/utils/cv-score.ts) |
 | BR-CVC-02 | Model không chấm điểm; schema không có trường điểm. Gạch đầu dòng model trả chỉ được tính khi có thật trong chữ CV *(2026-10-27)* | SV | 🔒 Cứng | [cv-lines.ts](../../../server/src/modules/cv-check/utils/cv-lines.ts) |
-| BR-CVC-03 | Mỗi khách (HMAC-SHA256 của IP) 4 lượt AI/ngày, toàn bộ khách 50 lượt/ngày, ngày theo giờ Việt Nam; giữ lượt tổng trước rồi tới lượt khách *(2026-10-27)* | SV, DB | 🔒 Cứng | [guest-quota.service.ts](../../../server/src/modules/cv-check/guest-quota.service.ts) |
+| BR-CVC-03 | Mỗi khách (HMAC-SHA256 của IP) 10 lượt AI/ngày, toàn bộ khách 100 lượt/ngày, ngày theo giờ Việt Nam; giữ lượt tổng trước rồi tới lượt khách *(sửa 2026-12-04: tài liệu trước ghi 4 và 50, code từ đầu là 10 và 100)* | SV, DB | 🔒 Cứng | [guest-quota.service.ts](../../../server/src/modules/cv-check/guest-quota.service.ts) |
 | BR-CVC-04 | Hết lượt, model lỗi hay PDF không có chữ thì vẫn trả điểm (chấm nhanh, `mode: quick`, kèm `reason`); model lỗi trả lại lượt *(2026-10-27)* | SV | ✅ | [cv-check.service.ts](../../../server/src/modules/cv-check/cv-check.service.ts) |
 | BR-CVC-05 | File không rời trình duyệt; máy chủ chỉ nhận chữ ≤ 40.000 ký tự, không lưu; `ai_calls` của khách không lưu `responseText` *(2026-10-27)* | FE, SV | ✅ | [pdf-browser.ts](../../../../ui-ai-job-search/lib/pdf-browser.ts), [ai-call-log.ts](../../../server/src/modules/ai/services/ai-call-log.ts) |
-| BR-CVC-06 | Thẻ chia sẻ chỉ có điểm và tên các lỗi, không thứ hạng, không tên người; link luôn mở trang Phân tích CV, của người đã đăng nhập kèm `?ref=<mã giới thiệu>` *(2026-10-27)* | FE | ⚠️ Chỉ frontend | [cv-share.tsx](../../../../ui-ai-job-search/app/dashboard/cv-check/cv-share.tsx) |
+| BR-CVC-06 | Thẻ chia sẻ chỉ có điểm và tên các lỗi, không thứ hạng, không tên người; link luôn mở trang Phân tích CV, của người đã đăng nhập kèm `?ref=<mã giới thiệu>` *(2026-10-27)* | FE | ⚠️ Chỉ frontend | [cv-share.tsx](../../../../ui-ai-job-search/app/dashboard/cv-check/report/cv-share.tsx) |
 | BR-CVC-07 | Nhận xét của AI chỉ giữ ý có câu trích nguyên văn trong CV (hoặc không trích); câu viết mẫu không được mang số liệu mới — số không có trong đoạn trích thành `[__]` *(2026-10-27)* | SV | 🔒 Cứng | [cv-review.ts](../../../server/src/modules/cv-check/utils/cv-review.ts) |
 | BR-CVC-08 | "ATS đọc ra gì" (`review.parsed`) chỉ hiện chữ có nguyên văn trong CV; email và số điện thoại do code đọc, không qua model *(2026-10-28)* | SV | 🔒 Cứng | [cv-review.ts](../../../server/src/modules/cv-check/utils/cv-review.ts) |
 | BR-CVC-09 | Bố cục nhiều cột/bảng đo trong trình duyệt từ toạ độ chữ của pdf.js (≥ 8 dòng và ≥ 20% số dòng cùng bắt đầu ở một mép trái nằm quá 25% bề ngang trang); kết quả thay mục `readingOrder` của AI, không tính điểm, không gửi lên máy chủ; CV dán chữ thì không đo *(2026-10-28)* | FE | ⚠️ Chỉ frontend | [pdf-browser.ts](../../../../ui-ai-job-search/lib/pdf-browser.ts) |
@@ -168,7 +168,7 @@ Không có.
 
 | Hệ thống | Mục đích | Cấu hình |
 |---|---|---|
-| `AiService` (bể fast) | Tách dòng + nhận xét toàn CV, `purpose = guest.cvCheck` | `CV_CHECK_AI_PER_GUEST_PER_DAY` (4), `CV_CHECK_AI_PER_DAY` (50), `GUEST_KEY_SECRET` (rỗng thì `JWT_SECRET`) |
+| `AiService` (bể fast) | Tách dòng + nhận xét toàn CV, `purpose = guest.cvCheck` | `CV_CHECK_AI_PER_GUEST_PER_DAY` (10), `CV_CHECK_AI_PER_DAY` (100), `CV_CHECK_MAX_OUTPUT_TOKENS` (6.000), `GUEST_KEY_SECRET` (rỗng thì `JWT_SECRET`) |
 | pdf.js (`pdfjs-dist` 6.4.299, trình duyệt) | Đọc chữ PDF | worker đóng gói qua `new URL(…, import.meta.url)` |
 
 ## 16. Security
@@ -184,13 +184,13 @@ Không có.
 ## 17. ⚠️ Sai lệch / Rủi ro nghiệp vụ
 
 **R1 — Trần theo IP chặn nhầm người dùng chung IP, không chặn kẻ đổi IP.** Mức đề xuất: 🟢 *(2026-10-27)*
-- Mô tả: văn phòng, ký túc xá dùng chung 4 lượt; kẻ xoay IP vẫn lấy được lượt cho tới khi chạm trần tổng.
+- Mô tả: văn phòng, ký túc xá dùng chung 10 lượt; kẻ xoay IP vẫn lấy được lượt cho tới khi chạm trần tổng.
 - Bằng chứng: [guest-quota.service.ts](../../../server/src/modules/cv-check/guest-quota.service.ts).
-- Tác động: người thật bị chấm nhanh sớm hơn; chi phí vẫn bị chặn bởi trần tổng 50/ngày.
+- Tác động: người thật bị chấm nhanh sớm hơn; chi phí vẫn bị chặn bởi trần tổng 100/ngày.
 - Đề xuất: lượng truy cập lớn thì thêm Cloudflare Turnstile/rate limit ở CDN (ADR 0021).
 
 **R2 — Trần tổng dùng chung bể model với người đăng nhập.** Mức đề xuất: 🟡 *(2026-10-27)*
-- Mô tả: 50 lượt khách/ngày ăn vào hạn mức gateway free mà người dùng thật cũng cần.
+- Mô tả: 100 lượt khách/ngày ăn vào hạn mức gateway free mà người dùng thật cũng cần.
 - Bằng chứng: [cv-check.service.ts](../../../server/src/modules/cv-check/cv-check.service.ts) dùng `fastModelChain`; từ 2026-10-27 đầu ra gồm nhận xét toàn CV nên mỗi lượt tốn nhiều token hơn.
 - Tác động: ngày gateway cạn sớm, người đăng nhập cũng bị ảnh hưởng.
 - Đề xuất: hạ `CV_CHECK_AI_PER_DAY` hoặc dùng key/model riêng cho khách.
@@ -211,4 +211,4 @@ Không có.
 
 - [cv-check.controller.ts](../../../server/src/modules/cv-check/cv-check.controller.ts), [cv-check.service.ts](../../../server/src/modules/cv-check/cv-check.service.ts), [guest-quota.service.ts](../../../server/src/modules/cv-check/guest-quota.service.ts), [cv-check.schema.ts](../../../server/src/modules/cv-check/cv-check.schema.ts), [utils/](../../../server/src/modules/cv-check/utils/cv-score.ts)
 - Test: [cv-check.e2e-spec.ts](../../../server/test/cv-check.e2e-spec.ts), [cv-score.spec.ts](../../../server/test/unit/modules/cv-check/cv-score.spec.ts)
-- Frontend: [cv-check-view.tsx](../../../../ui-ai-job-search/app/dashboard/cv-check/cv-check-view.tsx), [cv-check-report.tsx](../../../../ui-ai-job-search/app/dashboard/cv-check/cv-check-report.tsx), [cv-share.tsx](../../../../ui-ai-job-search/app/dashboard/cv-check/cv-share.tsx), [pdf-browser.ts](../../../../ui-ai-job-search/lib/pdf-browser.ts)
+- Frontend: [cv-check-view.tsx](../../../../ui-ai-job-search/app/dashboard/cv-check/cv-check-view.tsx), [cv-check-report.tsx](../../../../ui-ai-job-search/app/dashboard/cv-check/report/cv-check-report.tsx), [cv-share.tsx](../../../../ui-ai-job-search/app/dashboard/cv-check/report/cv-share.tsx), [pdf-browser.ts](../../../../ui-ai-job-search/lib/pdf-browser.ts)

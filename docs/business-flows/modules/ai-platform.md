@@ -1,9 +1,9 @@
 # AI Platform — Nền tảng gọi model AI và khung prompt
 
-> **Phạm vi:** `server/src/modules/ai/**` (`AiService`, `ModelChain`, `ModelCatalogService`, `ModelPoolService`, `ModelHealthService`, `model-health.controller.ts`, `LanguageModelFactory`, `AiCallLog`, 9 lõi trong `providers/`, `utils/` gồm `concurrency-gate`, `fast-model-scheduler`, `json-stream`, `json-text`, `model-env`, `model-pool`, `model-ref`, `request-body`, `schema-prompt`, `sdk-warnings`, `stream`, `catalog`), `server/src/common/ai/**`, `server/src/common/model-output.ts`, `server/src/modules/skills/**` (`SkillRegistryService`, `PromptBuilderService`, `skills.controller.ts`, `shared-placeholders`), bảng `AiCall`, enum `AiFailureKind`. Tích hợp: `omniroute-service/`, `opencode-service/`, các gateway model. Frontend admin: `/ai-health` (tab "Bể model & cầu dao") và `/skills` của `ui-admin-job-search`.
+> **Phạm vi:** `server/src/modules/ai/**` (`AiService`, `ModelChain`, `ModelCatalogService`, `ModelPoolService`, `ModelHealthService`, `ModelBlacklistService`, `model-health.controller.ts`, `LanguageModelFactory`, `AiCallLog`, 9 lõi trong `providers/`, `utils/` gồm `concurrency-gate`, `fast-model-scheduler`, `json-stream`, `json-text`, `model-env`, `model-pool`, `model-ref`, `request-body`, `schema-prompt`, `sdk-warnings`, `sse-to-json`, `stream`, `catalog`), file `server/model-blacklist.json`, `server/src/common/ai/**`, `server/src/common/model-output.ts`, `server/src/modules/skills/**` (`SkillRegistryService`, `PromptBuilderService`, `skills.controller.ts`, `shared-placeholders`), bảng `AiCall`, enum `AiFailureKind`. Tích hợp: `omniroute-service/`, `opencode-service/`, các gateway model. Frontend admin: `/ai-health` (tab "Bể model & cầu dao") và `/skills` của `ui-admin-job-search`.
 > **Nguyên tắc:** tài liệu mô tả hệ thống **as-is**. Code là nguồn sự thật duy nhất.
 >
-> Phần **bể model động, probe định kỳ, cầu dao và route `/api/admin/ai/models/*`** là code đang nằm trên đĩa nhưng **chưa commit** *(2026-10-19, chưa commit)* — xem mục "Cập nhật 2026-10-19" trong [ADR 0012](../../adr/0012-loi-model-va-chuoi-du-phong.md).
+> Phần **bể model động, probe định kỳ, cầu dao và route `/api/admin/ai/models/*`** mô tả từ 2026-10-19 khi code còn chưa commit; đã vào nhánh `dev` ngày 2026-11-01 (`7f064cb`) — xem mục "Cập nhật 2026-10-19" trong [ADR 0012](../../adr/0012-loi-model-va-chuoi-du-phong.md).
 
 ## 1. Purpose
 
@@ -11,7 +11,7 @@
 |---|---|
 | Một cửa duy nhất cho mọi lời gọi model | Mọi module nghiệp vụ gọi model qua seam `Ai` (`AiService`): `generateObject`, `streamObject`, `streamText` ([ai.types.ts:41](../../../server/src/modules/ai/ai.types.ts#L41)). Không module nào gọi SDK `ai` trực tiếp |
 | Chạy được trên model miễn phí, hay hỏng | Chuỗi dự phòng nhiều lõi/model (`ModelChain`), trần thời gian cho cả chuỗi, ép định dạng JSON theo từng lõi, bóc JSON khỏi văn xuôi, nắn output thay vì từ chối |
-| Tự chọn model còn sống *(2026-10-19, chưa commit)* | Bể model động: quét `/models` của các lõi, probe từng model, xếp hạng, cầu dao cách ly model lỗi liên tiếp; không cần ghim tên model trong `.env` |
+| Tự chọn model còn sống *(2026-10-19)* | Bể model động: quét `/models` của các lõi, probe từng model, xếp hạng, cầu dao cách ly model lỗi liên tiếp; không cần ghim tên model trong `.env` |
 | Quan sát được chi phí và lỗi | Mỗi lượt gọi (kể cả lượt hỏng, kể cả probe) ghi một dòng `ai_calls` có `purpose`, model, thời gian, token, phân loại lỗi |
 | Khung prompt lấy từ đặc tả | `SkillRegistryService` nạp `.claude/skills/*/SKILL.md` lúc khởi động; `PromptBuilderService` thay placeholder hồ sơ và cắt mục cần dùng |
 
@@ -24,7 +24,7 @@
 | Module nghiệp vụ (matching, documents, interview, mock-interview, upskill, companies, scraper, profile-sources, question-bank) | Gọi `AiService`, `SkillRegistryService.get`, `PromptBuilderService` | Mỗi lời gọi khai `context.purpose` (và `userId` nếu có) |
 | ADMIN | Xem trạng thái bể model, kích hoạt kiểm tra model; xem/nạp lại skill | `@Roles('ADMIN')` ở cấp controller |
 | USER | Không có endpoint nào | Bị 403 ở cả 4 route (e2e [security.e2e-spec.ts:67](../../../server/test/security.e2e-spec.ts#L67)) |
-| Cron `ai.healthcheck` *(2026-10-19, chưa commit)* | Quét và probe bể model | Mặc định 23:35 theo `CRON_TIMEZONE`, chạy ở **mọi** tiến trình |
+| Cron `ai.healthcheck` *(2026-10-19)* | Quét và probe bể model | Mặc định 23:35 theo `CRON_TIMEZONE`, chạy ở **mọi** tiến trình |
 | Bootstrap ứng dụng | Lượt probe đầu tiên; nạp skill | `onApplicationBootstrap` / `onModuleInit` |
 | Gateway/lõi model | Phục vụ `/models`, `/chat/completions` | opencode (qua `opencode-service`), opencode-direct, openrouter, omniroute, kilo, groq, unorouter, gemini, motapis *(2026-11-05)* |
 | models.opencode.ai | Catalog model JSON | Cho lõi không khai `baseURLEnv` |
@@ -42,9 +42,9 @@
 | F7 | Chọn mắt đầu bể fast theo hạn mức còn lại | Hệ thống | `fastModelChain`, `fast-model-scheduler` |
 | F8 | Cổng song song theo lõi | Hệ thống | `ConcurrencyGate` (`OPENCODE_APP_CONCURRENCY`) |
 | F9 | Nhật ký lượt gọi | Hệ thống | `AiCallLog.record` → `ai_calls` |
-| F10 | Bể model động + cầu dao *(2026-10-19, chưa commit)* | Hệ thống | `ModelPoolService` |
-| F11 | Kiểm tra sức khoẻ model (quét + probe) *(2026-10-19, chưa commit)* | Cron, bootstrap, ADMIN | `ModelHealthService.refresh`; `POST /api/admin/ai/models/health-check` |
-| F12 | Xem trạng thái bể model *(2026-10-19, chưa commit)* | ADMIN | `GET /api/admin/ai/models/health` |
+| F10 | Bể model động + cầu dao *(2026-10-19)* | Hệ thống | `ModelPoolService` |
+| F11 | Kiểm tra sức khoẻ model (quét + probe) *(2026-10-19)* | Cron, bootstrap, ADMIN | `ModelHealthService.refresh`; `POST /api/admin/ai/models/health-check` |
+| F12 | Xem trạng thái bể model *(2026-10-19)* | ADMIN | `GET /api/admin/ai/models/health` |
 | F13 | Nạp khung prompt từ `.claude/skills` | Bootstrap, ADMIN | `SkillRegistryService.reload`; `GET /api/skills`, `POST /api/skills/reload` |
 | F14 | Dựng prompt từ hồ sơ | Module nghiệp vụ | `PromptBuilderService.render/keepSections/dropSubsection/profileSummary`, `renderShared` |
 | F15 | Khuôn schema output "cắt không từ chối" | Module nghiệp vụ | `common/model-output.ts` |
@@ -57,12 +57,12 @@
 **Preconditions:** caller truyền `schema` zod, `system`, `prompt`, `context.purpose`; tuỳ chọn `modelId`, `fallbackModelIds`, `maxRetries`, `timeoutMs`.
 
 **Main Flow:**
-1. `readyFor(modelId)`: không chỉ định model → đợi lượt kiểm tra model đầu tiên (`pool.waitForModels()`) *(2026-10-19, chưa commit)* ([ai.service.ts:93](../../../server/src/modules/ai/services/ai.service.ts#L93)).
+1. `readyFor(modelId)`: không chỉ định model → đợi lượt kiểm tra model đầu tiên (`pool.waitForModels()`) *(2026-10-19)* ([ai.service.ts:93](../../../server/src/modules/ai/services/ai.service.ts#L93)).
 2. `ModelChain.run` dựng chuỗi `links(requested, fallbackOverride)` ([model-chain.ts:60](../../../server/src/modules/ai/services/model-chain.ts#L60)):
    - mắt đầu = `requested` ?? model đầu bể main ?? `MODEL_ID`;
    - các mắt sau = `fallbackOverride` (thay hẳn) ?? bể main (nếu có) ?? `MODEL_FALLBACK_IDS`;
    - khử trùng theo dạng chuẩn `lõi/model`;
-   - bỏ model đang bị cầu dao cách ly, **trừ khi** cả chuỗi đều đang bị cách ly *(2026-10-19, chưa commit)*.
+   - bỏ model đang bị cầu dao cách ly, **trừ khi** cả chuỗi đều đang bị cách ly *(2026-10-19)*.
 3. Với từng mắt xích: nếu đã qua `AI_CHAIN_BUDGET_MS` (mặc định 240 000) **và** không phải mắt đầu → dừng, ném lỗi của mắt trước ([model-chain.ts:99](../../../server/src/modules/ai/services/model-chain.ts#L99)).
 4. `withFormatFallback` ([ai.service.ts:127](../../../server/src/modules/ai/services/ai.service.ts#L127)):
    1. `modeFor` → `ModelCatalogService.resolve` (Luồng E) để biết lõi, chế độ `structuredOutputs` (lõi có `honorsResponseFormat` và `AI_STRUCTURED_OUTPUTS=true`), chế độ đã "học" theo lõi.
@@ -122,7 +122,7 @@
 **Preconditions:** caller thuộc nhóm "người dùng đang chờ" gọi `fastModelChain(estimatedTokens)`: `company.brief`, `document.*` (2 chỗ), `job.fromUrl`, `interview.feedback`/`question.answer`, `match.evaluate` (stream), `interview.open`/`interview.turn`.
 
 **Main Flow:**
-1. Đọc bể fast qua `fastPoolResolver` (do `ModelPoolService` đăng ký lúc khởi tạo) *(2026-10-19, chưa commit)* ([model-env.ts:20](../../../server/src/modules/ai/utils/model-env.ts#L20)).
+1. Đọc bể fast qua `fastPoolResolver` (do `ModelPoolService` đăng ký lúc khởi tạo) *(2026-10-19)* ([model-env.ts:20](../../../server/src/modules/ai/utils/model-env.ts#L20)).
 2. Ứng viên = bể fast; bể trống thì `[AI_FAST_MODEL_ID, ...AI_FAST_FALLBACK_IDS]` (đọc thẳng `process.env`).
 3. `fallbackModelIds` = bể fast nếu có ≥ 2 model; ngược lại `AI_FAST_FALLBACK_IDS` (có thể `undefined` → `ModelChain` dùng chuỗi chung).
 4. `pickStart` chọn ứng viên đầu tiên còn hạn mức theo `rateLimitFor` của lõi (cửa sổ trượt đếm lượt/token trong RAM, ước token bằng `estimateTokens`) ([fast-model-scheduler.ts:44](../../../server/src/modules/ai/utils/fast-model-scheduler.ts#L44)); không ai còn chỗ → `AI_FAST_MODEL_ID`.
@@ -138,7 +138,7 @@
 **Preconditions:** chuỗi `lõi/model` hoặc `undefined`.
 
 **Main Flow** ([model-catalog.service.ts:171](../../../server/src/modules/ai/services/model-catalog.service.ts#L171)):
-1. `ref ?? MODEL_ID`; rỗng → `ModelUnavailableError` "Bể model đang trống…" *(2026-10-19, chưa commit)*.
+1. `ref ?? MODEL_ID`; rỗng → `ModelUnavailableError` "Bể model đang trống…" *(2026-10-19)*.
 2. `parseModelRef`: tách ở dấu `/` **đầu tiên**; tiền tố không phải lõi đã khai → cả chuỗi là model id của lõi mặc định `MODEL_PROVIDER` ([model-ref.ts:4](../../../server/src/modules/ai/utils/model-ref.ts#L4)).
 3. Tìm `ProviderDescriptor`; lõi lạ → lỗi.
 4. Lấy API key theo lõi; rỗng → lỗi "chưa có API key".
@@ -153,7 +153,7 @@
 
 **Postconditions:** không ghi DB.
 
-### Luồng F — Kiểm tra sức khoẻ model *(2026-10-19, chưa commit)* (F10, F11)
+### Luồng F — Kiểm tra sức khoẻ model *(2026-10-19)* (F10, F11)
 
 **Preconditions:** `AI_HEALTHCHECK_ENABLED` khác `'false'` (mặc định bật).
 
@@ -172,7 +172,7 @@
 
 **Postconditions:** bể main/fast được xếp lại theo `rankModels`: model trượt probe xuống cuối → model ghim trước model quét được → theo thứ tự lõi → theo độ trễ probe ([model-pool.ts:51](../../../server/src/modules/ai/utils/model-pool.ts#L51)); mỗi probe ghi một dòng `ai_calls`.
 
-### Luồng G — Cầu dao *(2026-10-19, chưa commit)* (F10)
+### Luồng G — Cầu dao *(2026-10-19)* (F10)
 
 **Preconditions:** `ModelChain` có `pool`.
 
@@ -188,7 +188,7 @@
 
 **Postconditions:** trạng thái chỉ nằm trong RAM của tiến trình, mất khi khởi động lại.
 
-### Luồng H — Xem / kích hoạt kiểm tra model qua admin *(2026-10-19, chưa commit)* (F11, F12)
+### Luồng H — Xem / kích hoạt kiểm tra model qua admin *(2026-10-19)* (F11, F12)
 
 **Preconditions:** đăng nhập với role `ADMIN`.
 
@@ -293,7 +293,7 @@ sequenceDiagram
     end
 ```
 
-### Kiểm tra sức khoẻ model (cron / bootstrap / admin) *(2026-10-19, chưa commit)*
+### Kiểm tra sức khoẻ model (cron / bootstrap / admin) *(2026-10-19)*
 
 ```mermaid
 sequenceDiagram
@@ -341,14 +341,14 @@ sequenceDiagram
 | BR-AI-21 | Lõi thiếu API key bị coi là không khả dụng (ném lỗi, chuỗi đi tiếp); opencode/omniroute/kilo mặc định key `public` | SV | ✅ | [model-catalog.service.ts:53](../../../server/src/modules/ai/services/model-catalog.service.ts#L53), [configuration.ts:62](../../../server/src/config/configuration.ts#L62) |
 | BR-AI-22 | Model phải có trong catalog/`/models`, adapter được hỗ trợ (`@ai-sdk/openai-compatible`, `@openrouter/ai-sdk-provider`), không nằm trong danh sách đã đo là hỏng structured output; OpenRouter phải khai `structured_outputs` | SV | ✅ | [catalog.ts:37](../../../server/src/modules/ai/utils/catalog.ts#L37), [model-catalog.service.ts:213](../../../server/src/modules/ai/services/model-catalog.service.ts#L213), [openrouter.ts:7](../../../server/src/modules/ai/providers/openrouter.ts#L7) |
 | BR-AI-23 | Catalog và `/models` sống cache 5 phút, timeout tải 10 s | SV | ✅ | [model-catalog.service.ts:14](../../../server/src/modules/ai/services/model-catalog.service.ts#L14) |
-| BR-AI-24 | *(2026-10-19, chưa commit)* Không ghim model nào mặc định: `MODEL_ID`, `MODEL_FALLBACK_IDS`, `AI_FAST_MODEL_ID`, `AI_FAST_FALLBACK_IDS` mặc định rỗng; model ghim xếp trước model quét được nhưng vẫn qua probe và cầu dao | SV | ✅ | [configuration.ts:40](../../../server/src/config/configuration.ts#L40), [model-pool.service.ts:51](../../../server/src/modules/ai/services/model-pool.service.ts#L51) |
-| BR-AI-25 | *(2026-10-19, chưa commit)* Bể rỗng và không chỉ định model → lỗi "Bể model đang trống…" thay vì đoán model | SV | ✅ | [model-catalog.service.ts:173](../../../server/src/modules/ai/services/model-catalog.service.ts#L173) |
-| BR-AI-26 | *(2026-10-19, chưa commit)* Lời gọi không chỉ định model đợi lượt kiểm tra model đầu tiên sau khi khởi động | SV | ✅ | [ai.service.ts:93](../../../server/src/modules/ai/services/ai.service.ts#L93), [model-pool.service.ts:83](../../../server/src/modules/ai/services/model-pool.service.ts#L83) |
-| BR-AI-27 | *(2026-10-19, chưa commit)* Quét toàn bộ model mới của từng lõi (bỏ trần 5 model); bỏ model không phải chat; bỏ router alias (`…/openrouter/free`, `…/openrouter/auto`); lõi trả phí (openrouter, unorouter, kilo, opencode) chỉ lấy model có chữ `free`; opencode/opencode-direct bỏ model thử nghiệm (`preview`, `alpha`, `beta`, `test`, `exp`); unorouter lọc bỏ checkpoint vẽ ảnh; omniroute lọc lúc quét theo `filterModel` — accept-list: nhận `ddgw/`, `cfp/`, `grok-cli/`, `kiro/`, `cbai/`, `antigravity/`, `agy/` và mọi model có chữ `free`; model ghim không bị chặn bởi `filterModel`. Kênh hỏng (`auto/`, `oc/`, `dva/`, `aug/`, `zc/`, `cxa/`, `tllm/`, `cl/`, `cline/`, router alias, `claude-haiku`…) và nhánh con hỏng của vendor OAuth (`kiro/claude`, `kiro/gpt`, `cbai/gpt`, `cbai/gemini`, `grok-cli/grok-imagine`) chặn bằng `model-blacklist.json` `manual.prefixes` *(gom về blacklist 2026-11-01; thêm vendor OAuth 2026-11-07, ADR 0012)* | SV | ✅ | [model-health.service.ts:117](../../../server/src/modules/ai/services/model-health.service.ts#L117), [model-pool.ts:42](../../../server/src/modules/ai/utils/model-pool.ts#L42), [omniroute.ts:15](../../../server/src/modules/ai/providers/omniroute.ts#L15) |
-| BR-AI-28 | *(2026-10-19, chưa commit)* Probe: một lượt `generateObject` `{ok, echo}` không dự phòng, không thử lại, timeout 6 s; khoẻ khi `ok=true` và `echo=123`; probe tuần tự | SV | ✅ | [model-health.service.ts:134](../../../server/src/modules/ai/services/model-health.service.ts#L134) |
-| BR-AI-29 | *(2026-10-19, chưa commit)* Xếp hạng bể: trượt probe xuống cuối → ghim trước quét → thứ tự lõi trong `*_TASK_PROVIDERS` → độ trễ probe tăng dần | SV | ✅ | [model-pool.ts:51](../../../server/src/modules/ai/utils/model-pool.ts#L51) |
-| BR-AI-30 | *(2026-10-19, chưa commit)* Cầu dao: lỗi thuộc `skipReason` (trừ prompt quá lớn) cộng bộ đếm; đủ 2 lần liên tiếp thì cách ly 15 phút, kể cả khi caller chỉ định model đó; cả chuỗi cách ly thì giữ nguyên chuỗi; thành công (kể cả probe) mở lại | SV | ✅ | [model-chain.ts:80](../../../server/src/modules/ai/services/model-chain.ts#L80), [model-chain.ts:113](../../../server/src/modules/ai/services/model-chain.ts#L113), [model-pool.service.ts:145](../../../server/src/modules/ai/services/model-pool.service.ts#L145) |
-| BR-AI-31 | *(2026-10-19, chưa commit)* Kiểm tra model chạy lúc khởi động và theo lịch `AI_HEALTHCHECK_SCHEDULE` ở **mọi** tiến trình; chỉ một lượt chạy cùng lúc trong một tiến trình | SV | ✅ | [model-health.service.ts:48](../../../server/src/modules/ai/services/model-health.service.ts#L48), [model-health.service.ts:81](../../../server/src/modules/ai/services/model-health.service.ts#L81) |
+| BR-AI-24 | *(2026-10-19)* Không ghim model nào mặc định: `MODEL_ID`, `MODEL_FALLBACK_IDS`, `AI_FAST_MODEL_ID`, `AI_FAST_FALLBACK_IDS` mặc định rỗng; model ghim xếp trước model quét được nhưng vẫn qua probe và cầu dao | SV | ✅ | [configuration.ts:40](../../../server/src/config/configuration.ts#L40), [model-pool.service.ts:51](../../../server/src/modules/ai/services/model-pool.service.ts#L51) |
+| BR-AI-25 | *(2026-10-19)* Bể rỗng và không chỉ định model → lỗi "Bể model đang trống…" thay vì đoán model | SV | ✅ | [model-catalog.service.ts:173](../../../server/src/modules/ai/services/model-catalog.service.ts#L173) |
+| BR-AI-26 | *(2026-10-19)* Lời gọi không chỉ định model đợi lượt kiểm tra model đầu tiên sau khi khởi động | SV | ✅ | [ai.service.ts:93](../../../server/src/modules/ai/services/ai.service.ts#L93), [model-pool.service.ts:83](../../../server/src/modules/ai/services/model-pool.service.ts#L83) |
+| BR-AI-27 | *(2026-10-19)* Quét toàn bộ model mới của từng lõi (bỏ trần 5 model); bỏ model không phải chat; bỏ router alias (`…/openrouter/free`, `…/openrouter/auto`); lõi trả phí (openrouter, unorouter, kilo, opencode) chỉ lấy model có chữ `free`; opencode/opencode-direct bỏ model thử nghiệm (`preview`, `alpha`, `beta`, `test`, `exp`); unorouter lọc bỏ checkpoint vẽ ảnh; omniroute lọc lúc quét theo `filterModel` — accept-list: nhận `ddgw/`, `cfp/`, `grok-cli/`, `kiro/`, `cbai/`, `antigravity/`, `agy/` và mọi model có chữ `free`; model ghim không bị chặn bởi `filterModel`. Kênh hỏng (`auto/`, `oc/`, `dva/`, `aug/`, `zc/`, `cxa/`, `tllm/`, `cl/`, `cline/`, router alias, `claude-haiku`…) và nhánh con hỏng của vendor OAuth (`kiro/claude`, `kiro/gpt`, `cbai/gpt`, `cbai/gemini`, `grok-cli/grok-imagine`) chặn bằng `model-blacklist.json` `manual.prefixes` *(gom về blacklist 2026-11-01; thêm vendor OAuth 2026-11-07, ADR 0012)* | SV | ✅ | [model-health.service.ts:117](../../../server/src/modules/ai/services/model-health.service.ts#L117), [model-pool.ts:42](../../../server/src/modules/ai/utils/model-pool.ts#L42), [omniroute.ts:15](../../../server/src/modules/ai/providers/omniroute.ts#L15) |
+| BR-AI-28 | *(2026-10-19)* Probe: một lượt `generateObject` `{ok, echo}` không dự phòng, không thử lại, timeout 6 s; khoẻ khi `ok=true` và `echo=123`; probe tuần tự | SV | ✅ | [model-health.service.ts:134](../../../server/src/modules/ai/services/model-health.service.ts#L134) |
+| BR-AI-29 | *(2026-10-19)* Xếp hạng bể: trượt probe xuống cuối → ghim trước quét → thứ tự lõi trong `*_TASK_PROVIDERS` → độ trễ probe tăng dần | SV | ✅ | [model-pool.ts:51](../../../server/src/modules/ai/utils/model-pool.ts#L51) |
+| BR-AI-30 | *(2026-10-19)* Cầu dao: lỗi thuộc `skipReason` (trừ prompt quá lớn) cộng bộ đếm; đủ 2 lần liên tiếp thì cách ly 15 phút, kể cả khi caller chỉ định model đó; cả chuỗi cách ly thì giữ nguyên chuỗi; thành công (kể cả probe) mở lại | SV | ✅ | [model-chain.ts:80](../../../server/src/modules/ai/services/model-chain.ts#L80), [model-chain.ts:113](../../../server/src/modules/ai/services/model-chain.ts#L113), [model-pool.service.ts:145](../../../server/src/modules/ai/services/model-pool.service.ts#L145) |
+| BR-AI-31 | *(2026-10-19)* Kiểm tra model chạy lúc khởi động và theo lịch `AI_HEALTHCHECK_SCHEDULE` ở **mọi** tiến trình; chỉ một lượt chạy cùng lúc trong một tiến trình | SV | ✅ | [model-health.service.ts:48](../../../server/src/modules/ai/services/model-health.service.ts#L48), [model-health.service.ts:81](../../../server/src/modules/ai/services/model-health.service.ts#L81) |
 | BR-AI-32 | Route quản trị model và skill chỉ dành cho `ADMIN` (`@Roles('ADMIN')` cấp controller) | GD | ✅ | [model-health.controller.ts:9](../../../server/src/modules/ai/controllers/model-health.controller.ts#L9), [skills.controller.ts:9](../../../server/src/modules/skills/skills.controller.ts#L9) |
 | BR-AI-33 | Skill = thư mục con có `SKILL.md` trong `SKILLS_DIR`; file `.md` khác cùng thư mục là tham chiếu; `contentHash` 16 ký tự gộp thân + tham chiếu | SV | ✅ | [skill-registry.service.ts:48](../../../server/src/modules/skills/services/skill-registry.service.ts#L48) |
 | BR-AI-34 | Tra skill không có → 404 `Không tìm thấy skill: <name>` | SV | ✅ | [skill-registry.service.ts:121](../../../server/src/modules/skills/services/skill-registry.service.ts#L121) |
@@ -361,6 +361,8 @@ sequenceDiagram
 | BR-AI-41 | Lõi khai trần độ dài prompt (`maxPromptCharsFor`; omniroute `cfp/*` = 6 000 ký tự) thì prompt dài hơn bị bỏ qua TRƯỚC khi gọi: không request, không `ai_calls`, không cộng cầu dao; chuỗi đi tiếp mắt sau *(2026-11-13)*. Đo trước khi sửa: 222 lượt `[502] Prompt too long` × 25,8 s trong 14 ngày, toàn bộ ở `job.requirements`. | SV | ✅ | [providers/omniroute.ts](../../../server/src/modules/ai/providers/omniroute.ts), [ai.service.ts](../../../server/src/modules/ai/services/ai.service.ts) |
 | BR-AI-42 | Caller không chỉ định model thì mắt đầu là model vừa thành công của cùng `purpose` (trong RAM, hết hạn 30 phút, phải còn trong chuỗi ứng viên); model đó hỏng vì lỗi thuộc về model thì quên ngay. Caller chỉ định model (mọi điểm gọi bể fast, probe) thì không dùng và không ghi trí nhớ *(2026-11-13)*. | SV | ✅ | [model-chain.ts](../../../server/src/modules/ai/services/model-chain.ts) |
 | BR-AI-43 | Caller đặt `hedge: true` (đọc CV, chấm điểm, chấm CV cho khách) thì mắt đầu chưa xong sau `AI_HEDGE_AFTER_MS` (20 s) sẽ chạy song song phần còn lại của chuỗi; bên xong trước thắng, bên thua bị huỷ, không cộng cầu dao, không ghi `ai_calls`. Với stream, "xong" là mảnh đầu tiên *(2026-11-13)*. | SV | ✅ | [model-chain.ts](../../../server/src/modules/ai/services/model-chain.ts), [ai.service.ts](../../../server/src/modules/ai/services/ai.service.ts) |
+| BR-AI-44 | Blacklist model gồm hai phần: `manual` (người ghi tay trong `model-blacklist.json`, không bao giờ bị xoá) và phần tự sinh — cặp (lõi, model) có hơn 5 lượt gọi trong 7 ngày mà **0%** thành công. Model trong blacklist không vào bể main/fast. Tự sinh lại khi tiến trình khởi động và theo `BLACKLIST_REGEN_SCHEDULE` (mặc định **rỗng = tắt**; `.env.example` gợi ý `0 3 * * 0`), ghi đè file nên sửa tay phần tự sinh sẽ mất *(2026-11-01)*. | SV | ✅ | [model-blacklist.service.ts](../../../server/src/modules/ai/services/model-blacklist.service.ts), [utils/model-blacklist.ts](../../../server/src/modules/ai/utils/model-blacklist.ts) |
+| BR-AI-45 | Lượt tự sinh blacklist bị **bỏ qua** nếu tập model chết chiếm từ 90% số model có lượt gọi, hoặc cửa sổ không có lượt nào — coi như gateway sập chứ không phải model chết, giữ nguyên list cũ *(2026-11-01)*. | SV | ✅ | [utils/model-blacklist.ts](../../../server/src/modules/ai/utils/model-blacklist.ts) |
 
 > **Possible Business Rule:** Probe chỉ chứng minh model trả được JSON ngắn; khi không ghim model, model đứng đầu bể main là model nhanh nhất qua probe (có thể là model nhỏ) và nó chạy cả `match.evaluate`. ADR 0012 ghi là "rủi ro đã chấp nhận" — cần chủ dự án xác nhận vẫn chấp nhận khi đưa lên production.
 
@@ -399,8 +401,8 @@ Module không có DTO đầu vào từ HTTP (4 route đều không nhận body/q
 
 | Method | URL | Role | Mục đích nghiệp vụ | Controller#method | Service | DTO | Response |
 |---|---|---|---|---|---|---|---|
-| GET | `/api/admin/ai/models/health` *(2026-10-19, chưa commit)* | ADMIN | Xem bể model, độ trễ probe, model đang cách ly | `ModelHealthController#status` | `ModelHealthService.status` → `ModelPoolService.status` | — | 200 `ModelHealthStatus` |
-| POST | `/api/admin/ai/models/health-check` *(2026-10-19, chưa commit)* | ADMIN | Chạy kiểm tra model ở nền, trả ngay trạng thái | `ModelHealthController#check` | `ModelHealthService.refresh` (không chờ), `status` | — | 200 `ModelHealthStatus` (`@HttpCode(200)`) |
+| GET | `/api/admin/ai/models/health` *(2026-10-19)* | ADMIN | Xem bể model, độ trễ probe, model đang cách ly | `ModelHealthController#status` | `ModelHealthService.status` → `ModelPoolService.status` | — | 200 `ModelHealthStatus` |
+| POST | `/api/admin/ai/models/health-check` *(2026-10-19)* | ADMIN | Chạy kiểm tra model ở nền, trả ngay trạng thái | `ModelHealthController#check` | `ModelHealthService.refresh` (không chờ), `status` | — | 200 `ModelHealthStatus` (`@HttpCode(200)`) |
 | GET | `/api/skills` | ADMIN | Liệt kê skill đang nạp | `SkillsController#list` | `SkillRegistryService.list` | — | 200 `{ skills: SkillManifest[] }` |
 | POST | `/api/skills/reload` | ADMIN | Nạp lại skill từ đĩa | `SkillsController#reload` | `SkillRegistryService.reload`, `list` | — | 201 `{ skills: SkillManifest[] }` |
 
@@ -418,7 +420,7 @@ Không route nào có `@Throttle` riêng — chỉ trần toàn cục (`THROTTLE
 
 | Route FE | Vai trò | Mục đích | Hook / API client |
 |---|---|---|---|
-| `/ai-health` — tab "Bể model & cầu dao" ([page.tsx](\<../../../../ui-admin-job-search/app/(console)/ai-health/page.tsx>), [model-pool-tab.tsx](\<../../../../ui-admin-job-search/app/(console)/ai-health/model-pool-tab.tsx>)) *(2026-10-19, chưa commit ở backend)* | ADMIN | Bảng model (vị trí trong bể main/fast, trạng thái "Cách ly (còn n phút)" / "Chưa kiểm tra" / "Trượt probe" / "Khả dụng", độ trễ probe, lỗi liên tiếp, kiểm tra cuối, lỗi gần nhất); nút "Kiểm tra ngay", "Làm mới"; tự hỏi lại mỗi 3 giây khi `isRefreshing` | `useApiQuery(keys.modelPoolHealth(), adminService.modelPoolHealth)`; `adminService.triggerModelHealthCheck()` ([admin.ts:34](../../../../ui-admin-job-search/services/admin.ts#L34)) |
+| `/ai-health` — tab "Bể model & cầu dao" ([page.tsx](\<../../../../ui-admin-job-search/app/(console)/ai-health/page.tsx>), [model-pool-tab.tsx](\<../../../../ui-admin-job-search/app/(console)/ai-health/model-pool-tab.tsx>)) *(2026-10-19)* | ADMIN | Bảng model (vị trí trong bể main/fast, trạng thái "Cách ly (còn n phút)" / "Chưa kiểm tra" / "Trượt probe" / "Khả dụng", độ trễ probe, lỗi liên tiếp, kiểm tra cuối, lỗi gần nhất); nút "Kiểm tra ngay", "Làm mới"; tự hỏi lại mỗi 3 giây khi `isRefreshing` | `useApiQuery(keys.modelPoolHealth(), adminService.modelPoolHealth)`; `adminService.triggerModelHealthCheck()` ([admin.ts:34](../../../../ui-admin-job-search/services/admin.ts#L34)) |
 | `/ai-health` — tab "Lịch sử lời gọi" | ADMIN | Thống kê `ai_calls` | Thuộc [admin-console.md](./admin-console.md) |
 | `/skills` — "Prompt skills" ([skills-view.tsx](\<../../../../ui-admin-job-search/app/(console)/skills/skills-view.tsx>)) | ADMIN | Danh sách skill, hash nội dung, file tham chiếu; nút "Nạp lại" (toast `Đã nạp lại n skill từ SKILL.md.`) | `skillsService.list()`, `skillsService.reload()` ([skills.ts](../../../../ui-admin-job-search/services/skills.ts)) |
 
@@ -454,7 +456,7 @@ Index: `createdAt DESC`, `(purpose, ok)`, `userId`.
 
 **`AiCall.ok` / `failureKind`:** bản ghi bất biến, ghi một lần (không chuyển trạng thái).
 
-**Tình trạng một model trong bể (`ModelHealth`)** *(2026-10-19, chưa commit)*:
+**Tình trạng một model trong bể (`ModelHealth`)** *(2026-10-19)*:
 
 ```mermaid
 stateDiagram-v2
@@ -527,7 +529,7 @@ Không có thông báo tới người dùng. Kênh duy nhất là log ứng dụ
 - `omniroute-service/` ([Dockerfile](../../../omniroute-service/Dockerfile)): ảnh `diegosouzapw/omniroute` cài thêm Playwright/Chromium; cổng 20128; biến `OMNIROUTE_JWT_SECRET`, `OMNIROUTE_KEY_SECRET`, `OMNIROUTE_PASSWORD` chỉ dùng khi chạy bằng container.
 - Catalog: `OPENCODE_MODELS_URL` (mặc định `https://models.opencode.ai/api.json`).
 
-**Biến môi trường của module** ([configuration.ts:38](../../../server/src/config/configuration.ts#L38), [.env.example:52](../../../server/.env.example#L52)): `MODEL_PROVIDER` (mặc định `omniroute`), `MODEL_ID`, `MODEL_FALLBACK_IDS`, `AI_FAST_MODEL_ID`, `AI_FAST_FALLBACK_IDS`, `MAIN_TASK_PROVIDERS`, `FAST_TASK_PROVIDERS`, `AI_CHAIN_BUDGET_MS`, `AI_HEALTHCHECK_ENABLED`, `AI_HEALTHCHECK_SCHEDULE`, `AI_PROBE_TIMEOUT_MS`, `AI_CIRCUIT_BREAKER_THRESHOLD`, `AI_CIRCUIT_BREAKER_COOLDOWN_MS`, `AI_STRUCTURED_OUTPUTS` (mặc định `true`), các key/base URL ở bảng trên, `OPENCODE_USER_AGENT`, `OPENCODE_APP_CONCURRENCY`, `OPENCODE_MODELS_URL`, `SKILLS_DIR`, `CRON_TIMEZONE`.
+**Biến môi trường của module** ([configuration.ts:38](../../../server/src/config/configuration.ts#L38), [.env.example:52](../../../server/.env.example#L52)): `MODEL_PROVIDER` (mặc định `omniroute`), `MODEL_ID`, `MODEL_FALLBACK_IDS`, `AI_FAST_MODEL_ID`, `AI_FAST_FALLBACK_IDS`, `MAIN_TASK_PROVIDERS`, `FAST_TASK_PROVIDERS`, `AI_CHAIN_BUDGET_MS`, `AI_HEALTHCHECK_ENABLED`, `AI_HEALTHCHECK_SCHEDULE`, `AI_PROBE_TIMEOUT_MS`, `AI_CIRCUIT_BREAKER_THRESHOLD`, `AI_CIRCUIT_BREAKER_COOLDOWN_MS`, `AI_STRUCTURED_OUTPUTS` (mặc định `true`), `AI_HEDGE_AFTER_MS` (20 000), `MODEL_BLACKLIST_FILE` (mặc định `model-blacklist.json` cạnh gốc `server/`), `BLACKLIST_REGEN_SCHEDULE` (rỗng = tắt cron tự sinh), các key/base URL ở bảng trên, `OPENCODE_USER_AGENT`, `OPENCODE_APP_CONCURRENCY` (2), `OPENCODE_DIRECT_CONCURRENCY` (5), `OPENCODE_MODELS_URL`, `SKILLS_DIR`, `CRON_TIMEZONE`.
 
 **Khung prompt:** `.claude/skills/job-application-assistant/`, `.claude/skills/upskill/` (thư mục `job-scraper/` cũng được nạp nhưng không module nào `get`). Vị trí thư mục bị CI khoá (xem `CLAUDE.md`).
 
@@ -544,7 +546,7 @@ Không có thông báo tới người dùng. Kênh duy nhất là log ứng dụ
 
 **R1 — Lỗi sai schema đi tiếp chuỗi dự phòng, trái với bất biến đã ghi.** ✅ **Đã sửa 2026-10-19** (mức cũ: 🟠)
 - Kết luận: code đúng, tài liệu lỗi thời. Đi tiếp khi SCHEMA/TIMEOUT là quyết định có số đo ngày 2026-10-05 (commit `c1a2613`: 126 hỏng / 23 xong trong 6 giờ vì chuỗi không bao giờ thử model khác). Đã sửa `CLAUDE.md` và thêm ghi chú thay thế vào [ADR 0012](../../adr/0012-loi-model-va-chuoi-du-phong.md).
-- Mô tả: `CLAUDE.md` ("Lỗi schema không đi tiếp chuỗi dự phòng") và ADR 0012 ("Chuỗi đi tiếp trong đúng NĂM trường hợp…", "Lỗi schema vẫn ném ngay như cũ") nói lỗi schema phải ném ngay. Code (đã có từ trước bản chưa commit) trả `'model trả sai định dạng'` cho `SCHEMA` và `'mắt xích chậm, vượt timeout'` cho `TIMEOUT`, nên cả hai đều đi tiếp mắt sau; phần cập nhật 2026-10-19 của ADR 0012 lại liệt kê "sai schema" là lỗi cộng cầu dao.
+- Mô tả: `CLAUDE.md` ("Lỗi schema không đi tiếp chuỗi dự phòng") và ADR 0012 ("Chuỗi đi tiếp trong đúng NĂM trường hợp…", "Lỗi schema vẫn ném ngay như cũ") nói lỗi schema phải ném ngay. Code trả `'model trả sai định dạng'` cho `SCHEMA` và `'mắt xích chậm, vượt timeout'` cho `TIMEOUT`, nên cả hai đều đi tiếp mắt sau; phần cập nhật 2026-10-19 của ADR 0012 lại liệt kê "sai schema" là lỗi cộng cầu dao.
 - Bằng chứng: [model-chain.ts:40](../../../server/src/modules/ai/services/model-chain.ts#L40); [ADR 0012](../../adr/0012-loi-model-va-chuoi-du-phong.md) dòng 49 và 67 so với dòng 268.
 - Tác động: một tác vụ có prompt/schema quá khó sẽ thử lần lượt nhiều model (tốn lượt gọi, cộng dồn thời gian tới trần 240 s) và che tín hiệu "model quá yếu cho tác vụ"; người đọc tài liệu sẽ suy luận sai về chi phí.
 - Đề xuất: chủ dự án chốt một quy tắc, rồi sửa `CLAUDE.md`/ADR 0012 hoặc `skipReason` cho khớp.
@@ -555,13 +557,13 @@ Không có thông báo tới người dùng. Kênh duy nhất là log ứng dụ
 - Tác động: request HTTP đồng bộ có thể bị Node cắt trước khi chuỗi xong (thứ tự timeout ở ADR 0011 không còn được bảo đảm tuyệt đối). Chưa đo xảy ra thực tế.
 - Đề xuất: truyền phần ngân sách còn lại làm timeout của mắt cuối, hoặc ghi rõ giới hạn trong ADR 0011.
 
-**R3 — Lượt kiểm tra model đầu tiên không có trần chờ.** *(2026-10-19, chưa commit)* Mức đề xuất: 🟡
+**R3 — Lượt kiểm tra model đầu tiên không có trần chờ.** *(2026-10-19)* Mức đề xuất: 🟡
 - Mô tả: mọi lời gọi không chỉ định model (phần lớn tác vụ nền, và mọi tác vụ khi bể fast/`AI_FAST_*` trống) đợi `firstRefresh` xong. Lượt này probe **tuần tự** toàn bộ hợp hai bể (đến 5 model × số lõi mỗi bể + model ghim), mỗi probe tới 6 s (có thể ×2 nếu lõi hai chế độ), cộng thời gian tải `/models`/catalog (timeout 10 s mỗi lõi).
 - Bằng chứng: [ai.service.ts:93](../../../server/src/modules/ai/services/ai.service.ts#L93), [model-pool.service.ts:83](../../../server/src/modules/ai/services/model-pool.service.ts#L83), [model-health.service.ts:106](../../../server/src/modules/ai/services/model-health.service.ts#L106).
 - Tác động: sau mỗi lần deploy/khởi động, request của người dùng có thể treo vài phút trước khi chuỗi bắt đầu đếm ngân sách. Chưa đo thời gian một lượt thực tế.
 - Đề xuất: đo thời gian lượt đầu; nếu cần, cho `waitForModels` một trần hoặc probe song song có giới hạn.
 
-**R4 — Bể model và cầu dao sống trong RAM từng tiến trình.** *(2026-10-19, chưa commit)* Mức đề xuất: 🟡
+**R4 — Bể model và cầu dao sống trong RAM từng tiến trình.** *(2026-10-19)* Mức đề xuất: 🟡
 - Mô tả: tách `APP_ROLE=api`/`worker` hay chạy nhiều bản thì mỗi tiến trình tự probe (tốn gấp nhiều lần ~30–60 lượt gọi), giữ bể riêng; route admin chỉ thấy và chỉ làm mới bể của tiến trình nhận request. Lịch mặc định 23:35 chạy **sau** cron quét tin 23:00 (`SCRAPE_CRON_SCHEDULE` mặc định `0 23 * * *`), trái mục tiêu "probe trước giờ crawl".
 - Bằng chứng: [model-health.service.ts:48](../../../server/src/modules/ai/services/model-health.service.ts#L48) (không kiểm vai tiến trình), [configuration.ts:56](../../../server/src/config/configuration.ts#L56), [configuration.ts:146](../../../server/src/config/configuration.ts#L146). ADR 0012 đã ghi là "giới hạn đã chấp nhận".
 - Tác động: admin bấm "Kiểm tra ngay" không cứu được worker đang đâm vào model chết; đợt crawl đêm dùng kết quả probe của hôm trước.
@@ -596,11 +598,11 @@ Không có thông báo tới người dùng. Kênh duy nhất là log ứng dụ
 
 **Backend — modules/ai**
 - [ai.module.ts](../../../server/src/modules/ai/ai.module.ts), [ai.types.ts](../../../server/src/modules/ai/ai.types.ts)
-- [controllers/model-health.controller.ts](../../../server/src/modules/ai/controllers/model-health.controller.ts) *(chưa commit)*
+- [controllers/model-health.controller.ts](../../../server/src/modules/ai/controllers/model-health.controller.ts)
 - [services/ai.service.ts](../../../server/src/modules/ai/services/ai.service.ts), [services/model-chain.ts](../../../server/src/modules/ai/services/model-chain.ts), [services/model-catalog.service.ts](../../../server/src/modules/ai/services/model-catalog.service.ts), [services/language-model.ts](../../../server/src/modules/ai/services/language-model.ts), [services/ai-call-log.ts](../../../server/src/modules/ai/services/ai-call-log.ts)
-- [services/model-pool.service.ts](../../../server/src/modules/ai/services/model-pool.service.ts), [services/model-health.service.ts](../../../server/src/modules/ai/services/model-health.service.ts) *(chưa commit)*
+- [services/model-pool.service.ts](../../../server/src/modules/ai/services/model-pool.service.ts), [services/model-health.service.ts](../../../server/src/modules/ai/services/model-health.service.ts)
 - [providers/index.ts](../../../server/src/modules/ai/providers/index.ts), [providers/types.ts](../../../server/src/modules/ai/providers/types.ts), [opencode.ts](../../../server/src/modules/ai/providers/opencode.ts), [opencode-direct.ts](../../../server/src/modules/ai/providers/opencode-direct.ts), [openrouter.ts](../../../server/src/modules/ai/providers/openrouter.ts), [omniroute.ts](../../../server/src/modules/ai/providers/omniroute.ts), [kilo.ts](../../../server/src/modules/ai/providers/kilo.ts), [groq.ts](../../../server/src/modules/ai/providers/groq.ts), [unorouter.ts](../../../server/src/modules/ai/providers/unorouter.ts), [gemini.ts](../../../server/src/modules/ai/providers/gemini.ts)
-- [utils/catalog.ts](../../../server/src/modules/ai/utils/catalog.ts), [utils/concurrency-gate.ts](../../../server/src/modules/ai/utils/concurrency-gate.ts), [utils/fast-model-scheduler.ts](../../../server/src/modules/ai/utils/fast-model-scheduler.ts), [utils/json-stream.ts](../../../server/src/modules/ai/utils/json-stream.ts), [utils/json-text.ts](../../../server/src/modules/ai/utils/json-text.ts), [utils/model-env.ts](../../../server/src/modules/ai/utils/model-env.ts), [utils/model-pool.ts](../../../server/src/modules/ai/utils/model-pool.ts) *(chưa commit)*, [utils/model-ref.ts](../../../server/src/modules/ai/utils/model-ref.ts), [utils/request-body.ts](../../../server/src/modules/ai/utils/request-body.ts), [utils/schema-prompt.ts](../../../server/src/modules/ai/utils/schema-prompt.ts), [utils/sdk-warnings.ts](../../../server/src/modules/ai/utils/sdk-warnings.ts), [utils/stream.ts](../../../server/src/modules/ai/utils/stream.ts)
+- [utils/catalog.ts](../../../server/src/modules/ai/utils/catalog.ts), [utils/concurrency-gate.ts](../../../server/src/modules/ai/utils/concurrency-gate.ts), [utils/fast-model-scheduler.ts](../../../server/src/modules/ai/utils/fast-model-scheduler.ts), [utils/json-stream.ts](../../../server/src/modules/ai/utils/json-stream.ts), [utils/json-text.ts](../../../server/src/modules/ai/utils/json-text.ts), [utils/model-env.ts](../../../server/src/modules/ai/utils/model-env.ts), [utils/model-pool.ts](../../../server/src/modules/ai/utils/model-pool.ts), [utils/model-ref.ts](../../../server/src/modules/ai/utils/model-ref.ts), [utils/request-body.ts](../../../server/src/modules/ai/utils/request-body.ts), [utils/schema-prompt.ts](../../../server/src/modules/ai/utils/schema-prompt.ts), [utils/sdk-warnings.ts](../../../server/src/modules/ai/utils/sdk-warnings.ts), [utils/stream.ts](../../../server/src/modules/ai/utils/stream.ts)
 
 **Backend — common & skills**
 - [common/ai/failure-kind.ts](../../../server/src/common/ai/failure-kind.ts), [common/ai/failure-view.ts](../../../server/src/common/ai/failure-view.ts), [common/ai/token-estimate.ts](../../../server/src/common/ai/token-estimate.ts), [common/model-output.ts](../../../server/src/common/model-output.ts)

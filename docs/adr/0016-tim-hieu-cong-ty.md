@@ -14,7 +14,7 @@ Người dùng trước đây phải: nộp đơn xong → mở Google → gõ "
 
 **Model khai nguồn bằng SỐ THỨ TỰ, không bằng URL.** Nguồn được đánh số trong prompt; `resolveSources` ánh xạ ngược và bỏ số ngoài khoảng. Cho model tự viết URL là mở đường cho nó bịa ra một đường dẫn trông hợp lý.
 
-**`confidence` do code suy ra** từ số nguồn đọc được và có nguồn nào là trang đánh giá chuyên không (`brief-confidence.ts`) — cùng lý do với `computeOverall`: hỏi model thì nó chấm theo giọng văn của chính nó.
+**`confidence` do code suy ra** từ số nguồn đọc được và có nguồn nào là trang đánh giá chuyên không (`review-sources.ts`, hàm `confidenceOf`) — cùng lý do với `computeOverall`: hỏi model thì nó chấm theo giọng văn của chính nó.
 
 **Khoá hàng đợi là `nameKey`, KHÔNG có `userId`.** Bản tìm hiểu dùng chung cho mọi người, nên hai người mở cùng một tin phải gộp làm một lượt. `companyKeyOf` bỏ loại hình pháp nhân nhưng **giữ tên quốc gia**: "Samsung Vietnam" và "Samsung" là hai nơi làm việc khác nhau. Và cố ý không có `co` đứng một mình trong danh sách — "Công ty Cơ khí Hà Nội" sẽ bị cắt thành "khi ha noi".
 

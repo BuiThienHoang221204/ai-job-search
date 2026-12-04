@@ -1,6 +1,6 @@
 # Ext — Tiện ích trình duyệt (Chrome extension)
 
-> **Phạm vi:** `server/src/modules/ext/**` (`auth/` — `ExtAuthController`, `ExtAuthGuard`, `@ExtAuth`; `profile/`, `jobs/`, `match/`, `company/`, `autofill/`, `upskill/`, `lookup/`); các method `AuthService.extLogin` / `issueExtToken` / `verifyCredentials`, `resolveAuthUser`, loại token `ext` trong `jwt-payload.ts`; cột `User.tokenVersion` (dùng lại), `Job.source = 'extension'`, model `SavedJob` và `JobMatch` (dùng lại). Điểm chạm module khác: `ProfileService.get`, `JobsService.save`, `MatchingService.enqueue/getMatch`, `CompanyService.enqueueRefresh/forJob`, `JobRequirementsService.extract`, `SkillDictionaryService.lookup`, `matchRequirements` (rules, không AI), `whereFrom` (lọc `source`). Frontend: extension Chrome ([careelot-extension/](../../../../careelot-extension/README.md)) + trang [`/connect-extension`](../../../../ui-ai-job-search/app/connect-extension/page.tsx).
+> **Phạm vi:** `server/src/modules/ext/**` (`auth/` — `ExtAuthController`, `ExtAuthGuard`, `@ExtAuth`; `profile/`, `jobs/`, `match/`, `company/`, `autofill/`, `upskill/`, `lookup/`, `insights/`); các method `AuthService.extLogin` / `issueExtToken` / `verifyCredentials`, `resolveAuthUser`, loại token `ext` trong `jwt-payload.ts`; cột `User.tokenVersion` (dùng lại), `Job.source = 'extension'`, model `SavedJob` và `JobMatch` (dùng lại). Điểm chạm module khác: `ProfileService.get`, `JobsService.save`, `MatchingService.enqueue/getMatch`, `CompanyService.enqueueRefresh/forJob`, `JobRequirementsService.extract`, `SkillDictionaryService.lookup`, `matchRequirements` (rules, không AI), `whereFrom` (lọc `source`). Frontend: extension Chrome ([careelot-extension/](../../../../careelot-extension/README.md)) + trang [`/connect-extension`](../../../../ui-ai-job-search/app/connect-extension/page.tsx).
 > **Nguyên tắc:** tài liệu mô tả hệ thống **as-is**. Code là nguồn sự thật duy nhất.
 
 ## 1. Purpose
@@ -56,7 +56,7 @@
 
 ### Luồng D — Tìm hiểu công ty (F7)
 
-1. `ExtCompanyService.review`: nhận **tên công ty** (widget đọc từ trang, không lưu tin) → `CompanyService.forCompany(company)`. Tên ẩn danh/không rõ (`companyKeyOf` trả null: "không rõ", "confidential"…) → `researchable=false`, **trả về sớm, không xếp hàng AI**. Còn lại → `enqueueRefreshByName` (dùng lại hệ thống "tìm hiểu công ty", bản tóm tắt **chung theo công ty** cache theo `nameKey` — xem [companies.md](./companies.md)): bản còn hạn thì `queued=false` trả cache, thiếu/hết hạn mới xếp hàng.
+1. `ExtCompanyService.review`: nhận **tên công ty** (widget đọc từ trang, không lưu tin) → `CompanyService.forCompany(company)`. Tên ẩn danh/không rõ (`companyKeyOf` trả null: "không rõ", "confidential"…) → `researchable=false`, **trả về sớm, không xếp hàng AI**. Còn lại → `enqueueRefreshByName` (dùng lại hệ thống "tìm hiểu công ty", bản tóm tắt **chung theo công ty** cache theo `nameKey` — xem [company-research.md](./company-research.md)): bản còn hạn thì `queued=false` trả cache, thiếu/hết hạn mới xếp hàng.
 2. Widget poll `GET /api/ext/company?company=…` → `forCompany` tới khi `brief` khác null → hiện kết luận (`verdict`), tóm tắt, `pros`/`cons`, `rating`/`reviewCount`, độ tin cậy, **nguồn đã dùng** (`sources` kèm `usedFor` + `status`; nguồn không mở được ghi "không mở được"), **ngày cập nhật** (`updatedAt`) và nút **Làm mới** = `POST /api/ext/company/review?force=1` → `enqueueRefreshByName(force)` (vẫn bị `forceTooSoon` chặn nếu vừa làm gần đây → `queued=false`, giữ bản hiện có); widget poll lượt force tới khi `stale=false`. **Không tạo Job**, nên không sinh tin rác/trùng.
 
 ### Luồng E — Tự điền form ứng tuyển (F8, F9)
@@ -189,6 +189,10 @@ Không có máy trạng thái riêng. `JobMatch.status` (`PENDING→RUNNING→DO
 | Poll tin chưa chấm | 404 | `Chưa chấm điểm công việc này` | [matching.service.ts](../../../server/src/modules/matching/ai/services/matching.service.ts) |
 | Hết hạn mức nhờ AI viết trong 24h | 429 | `Bạn đã dùng hết N lượt nhờ AI viết trong 24 giờ qua. Quay lại sau nhé.` | [ext-autofill.service.ts](../../../server/src/modules/ext/autofill/ext-autofill.service.ts) |
 | Lưu tin có `url` không phải http(s) | 400 | `Link tin không hợp lệ.` | [ext-jobs.service.ts](../../../server/src/modules/ext/jobs/ext-jobs.service.ts) |
+| Xem kỹ năng còn thiếu khi tin chưa rút xong yêu cầu | 400 | `Chưa đọc được yêu cầu của tin này, thử lại sau một chút.` | [ext-upskill.service.ts](../../../server/src/modules/ext/upskill/ext-upskill.service.ts) |
+| Xem kỹ năng còn thiếu khi hồ sơ chưa đủ để đối chiếu | 400 | `Hãy hoàn thiện hồ sơ (kỹ năng, kinh nghiệm) trước khi xem kỹ năng còn thiếu.` | [ext-upskill.service.ts](../../../server/src/modules/ext/upskill/ext-upskill.service.ts) |
+| Xin lộ trình học với danh sách kỹ năng rỗng | 400 | `Chưa có kỹ năng nào để gợi ý lộ trình học.` | [ext-upskill.service.ts](../../../server/src/modules/ext/upskill/ext-upskill.service.ts) |
+| Hết hạn mức gợi ý lộ trình trong 24h | 400 | `Bạn đã dùng hết N lượt gợi ý lộ trình trong 24 giờ qua. Quay lại sau nhé.` | [ext-upskill.service.ts](../../../server/src/modules/ext/upskill/ext-upskill.service.ts) |
 
 ## 14. Notifications
 
@@ -196,7 +200,7 @@ Không có.
 
 ## 15. Integrations
 
-"Soi kỹ" đi qua `MatchingService` → `AiService`; "Tìm hiểu công ty" đi qua `CompanyService` → tìm kiếm web (Serper/Tavily) + `AiService` (xem [companies.md](./companies.md), [ai-platform.md](./ai-platform.md)). Chỉ gửi **tên công ty** ra ngoài, không gửi dữ liệu người dùng. "Nhờ AI viết" (`POST /ext/autofill/answer`) đi qua `AiService` với prompt chứa hồ sơ người gọi — cùng loại luồng AI như soạn CV/thư xin việc, không thêm bên nhận dữ liệu mới. "Kỹ năng còn thiếu" (`POST /ext/upskill/gaps`) đối chiếu **bằng code**, chỉ rút yêu cầu từ MÔ TẢ TIN (như matching), **không gửi hồ sơ ra AI**; "Gợi ý lộ trình học" (`POST /ext/upskill/plan`) gửi **tên các kỹ năng còn thiếu** (lấy từ yêu cầu tin, không phải dữ liệu cá nhân) cho `AiService` — không thêm bên nhận dữ liệu mới.
+"Soi kỹ" đi qua `MatchingService` → `AiService`; "Tìm hiểu công ty" đi qua `CompanyService` → tìm kiếm web (Serper/Tavily) + `AiService` (xem [company-research.md](./company-research.md), [ai-platform.md](./ai-platform.md)). Chỉ gửi **tên công ty** ra ngoài, không gửi dữ liệu người dùng. "Nhờ AI viết" (`POST /ext/autofill/answer`) đi qua `AiService` với prompt chứa hồ sơ người gọi — cùng loại luồng AI như soạn CV/thư xin việc, không thêm bên nhận dữ liệu mới. "Kỹ năng còn thiếu" (`POST /ext/upskill/gaps`) đối chiếu **bằng code**, chỉ rút yêu cầu từ MÔ TẢ TIN (như matching), **không gửi hồ sơ ra AI**; "Gợi ý lộ trình học" (`POST /ext/upskill/plan`) gửi **tên các kỹ năng còn thiếu** (lấy từ yêu cầu tin, không phải dữ liệu cá nhân) cho `AiService` — không thêm bên nhận dữ liệu mới.
 
 ## 16. Security
 

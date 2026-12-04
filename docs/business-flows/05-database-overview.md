@@ -1,11 +1,11 @@
 # 05 — Tổng quan cơ sở dữ liệu
 
-> **Phạm vi:** [server/prisma/schema.prisma](../../server/prisma/schema.prisma) (1.345 dòng), 54 migration trong [server/prisma/migrations](../../server/prisma/migrations), schema `pgboss` do pg-boss tự quản.
+> **Phạm vi:** [server/prisma/schema.prisma](../../server/prisma/schema.prisma) (1.446 dòng), 66 migration trong [server/prisma/migrations](../../server/prisma/migrations), schema `pgboss` do pg-boss tự quản.
 > **Nguyên tắc:** tài liệu mô tả hệ thống **as-is**. Code là nguồn sự thật duy nhất. Chi tiết trường và index của từng bảng nằm ở mục §11 của file module sở hữu bảng đó.
 
 ## 1. Danh mục bảng
 
-PostgreSQL 17 + extension `vector` (pgvector) và `pg_trgm`. 29 model Prisma, khoá chính `cuid()` trừ khi ghi khác.
+PostgreSQL 17 + extension `vector` (pgvector) và `pg_trgm`. 31 model Prisma, khoá chính `cuid()` trừ khi ghi khác (`email_codes` khoá chính là `email`).
 
 | # | Bảng (`@@map`) | Model | Nhóm | Module sở hữu | Mô tả |
 |---|---|---|---|---|---|
@@ -39,6 +39,7 @@ PostgreSQL 17 + extension `vector` (pgvector) và `pg_trgm`. 29 model Prisma, kh
 | 28 | `push_subscriptions` | PushSubscription | Phát triển | [upskill](./modules/upskill.md#11-database) | Thiết bị nhận thông báo đẩy |
 | 29 | `company_follows` | CompanyFollow | Ứng tuyển | [company-research](./modules/company-research.md#11-database) | Công ty người dùng theo dõi *(2026-10-26)* |
 | 30 | `usage_counters` | UsageCounter | Nền tảng | [cv-check](./modules/cv-check.md#11-database) | Bộ đếm hạn mức theo ngày (lượt AI của khách), không khoá ngoại *(2026-10-27)* |
+| 31 | `email_codes` | EmailCode | Danh tính | [auth](./modules/auth.md#11-database) | Mã xác minh email đang chờ; khoá chính là `email`, giữ sẵn `name`/`passwordHash`/`ref` của đăng ký chưa hoàn tất, không khoá ngoại *(2026-11-10)* |
 | — | schema `pgboss` | (pg-boss) | Nền tảng | [platform-operations](./modules/platform-operations.md) | Bảng job/queue của pg-boss, không có model Prisma |
 
 ## 2. ER Diagram
@@ -183,12 +184,12 @@ Tên tiếng Việt của từng giá trị: [12-glossary.md](./12-glossary.md#4
 
 ## 6. Chiến lược xoá
 
-Không có xoá mềm ở bảng nào. Không có API xoá tài khoản; xoá user chỉ bằng SQL.
+Không có xoá mềm ở bảng nào. Người dùng tự xoá tài khoản qua `DELETE /api/auth/account`: trong một `$transaction`, `ai_calls` của họ bị xoá **trước** (cột `userId` vốn là SetNull nên không tự đi theo) rồi tới hàng `users`; sau đó xoá file của họ trên R2 theo tiền tố, lỗi xoá file chỉ ghi log ([auth.service.ts:71](../../server/src/modules/auth/services/auth.service.ts#L71), [auth.md#R13](./modules/auth.md)).
 
 | Khi xoá | Bảng con | Hành vi |
 |---|---|---|
-| `User` | `profiles`, `profile_drafts`, `job_matches`, `job_requirement_matches`, `saved_jobs`, `applications`, `documents`, `interview_preps`, `interview_answers`, `agent_runs`, `upskill_reports`, `learning_items` | **Cascade** |
-| `User` | `scrape_runs.userId`, `ai_calls.userId` | **SetNull** — giữ lịch sử hệ thống |
+| `User` | `profiles`, `profile_drafts`, `job_matches`, `job_requirement_matches`, `saved_jobs`, `applications`, `documents`, `interview_preps`, `interview_answers`, `agent_runs`, `upskill_reports`, `learning_items`, `push_subscriptions`, `company_follows` | **Cascade** |
+| `User` | `scrape_runs.userId`, `ai_calls.userId`, `users.referredById` | **SetNull** — giữ lịch sử hệ thống và mã giới thiệu đã dùng |
 | `Job` | `job_requirements`, `job_requirement_matches`, `job_matches`, `saved_jobs`, `applications`, `interview_preps`, `interview_answers` | Cascade |
 | `Job` | `documents.jobId`, `agent_runs.jobId`, `jobs.duplicateOfId` | SetNull — giữ CV và buổi luyện người dùng đã làm |
 | `Application` | `application_events` | Cascade |
@@ -196,7 +197,9 @@ Không có xoá mềm ở bảng nào. Không có API xoá tài khoản; xoá us
 | `CanonicalSkill` | `skill_aliases` | Cascade (gộp kỹ năng chuyển alias trước rồi mới xoá — BR-ADM-39) |
 | `SalaryReference` | `salary_reference_bands` | Cascade |
 
-Các lệnh xoá có trong code: bỏ lưu tin (`saved_jobs`), xoá mục lộ trình học (`learning_items`), xoá câu tự trả lời bằng chuỗi rỗng (`interview_answers`), xoá kỹ năng rỗng khi chuyển/gộp alias, xoá `job_requirement_matches` khi không còn khớp. **Tin tuyển dụng không bao giờ bị xoá hay hết hạn** ([jobs.md#R2](./modules/jobs.md)); `ai_calls` không được dọn ([ai-platform.md#R5](./modules/ai-platform.md)).
+Các lệnh xoá có trong code: bỏ lưu tin (`saved_jobs`), xoá mục lộ trình học (`learning_items`), xoá câu tự trả lời bằng chuỗi rỗng (`interview_answers`), xoá kỹ năng rỗng khi chuyển/gộp alias, xoá `job_requirement_matches` khi không còn khớp. **Tin tuyển dụng không bao giờ bị xoá hay hết hạn** ([jobs.md#R2](./modules/jobs.md)).
+
+**Dọn theo thời hạn** — mỗi lượt cron `reconcile.stuck-work` gọi `RetentionService.purge()` *(2026-10-28)*: `ai_calls` theo `createdAt` và `usage_counters` theo `day` quá **90 ngày**, `email_codes` theo `sentAt` quá **1 ngày** (đăng ký chưa hoàn tất thì mất, kèm `passwordHash` tạm giữ trong đó). Đúng thời hạn ghi trong Chính sách bảo mật ([retention.service.ts](../../server/src/modules/reconcile/services/retention.service.ts), BR-OPS-38).
 
 ## 7. Toàn vẹn dữ liệu
 

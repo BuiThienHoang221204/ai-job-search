@@ -248,7 +248,7 @@ Không có throttle riêng (dùng trần mặc định 120/phút/user).
 | `/dashboard/profile` — đầu trang | USER | Ô "Ngành" / "Cấp bậc" quyết định "Việc làm phù hợp" | [profile-summary.tsx](../../../../ui-ai-job-search/app/dashboard/profile/profile-summary.tsx), `saveSearch` → quick-start |
 | `/dashboard/profile` — modal | USER | Sửa từng khối | [edit-modal.tsx](../../../../ui-ai-job-search/app/dashboard/profile/edit-modal.tsx), [lib/profile-form.ts](../../../../ui-ai-job-search/lib/profile-form.ts) |
 | `/dashboard` | USER | Bước "Chọn nhanh" bắt buộc khi chưa có ngành | [dashboard-view.tsx](../../../../ui-ai-job-search/app/dashboard/dashboard-view.tsx), [quick-start-onboarding.tsx](../../../../ui-ai-job-search/app/dashboard/quick-start-onboarding.tsx) |
-| `/dashboard/learning` | USER | Thêm kỹ năng đã học vào hồ sơ | [use-learning.ts](../../../../ui-ai-job-search/hooks/use-learning.ts) → `profileService.addSkill` |
+| `/dashboard/upskill` | USER | Thêm kỹ năng đã học vào hồ sơ | [use-learning.ts](../../../../ui-ai-job-search/hooks/use-learning.ts) → `profileService.addSkill` |
 | `/dashboard/settings` | USER | Hiển thị tên/email/vai trò (không sửa được), đăng xuất | [settings-view.tsx](../../../../ui-ai-job-search/app/dashboard/settings/settings-view.tsx) |
 
 ## 11. Database

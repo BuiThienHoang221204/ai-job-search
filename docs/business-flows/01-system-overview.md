@@ -152,13 +152,18 @@ Nguồn duy nhất của giá trị mặc định là [configuration.ts](../../s
 | Server | `PORT`, `NODE_ENV`, `CORS_ORIGIN`, `TRUST_PROXY` | 4000, development, `http://localhost:3000`, 0 | `TRUST_PROXY` phải bằng số proxy thật, nếu không client tự khai IP để né rate limit |
 | Vai | `APP_ROLE` | `all` | Tách tiến trình API và worker khi scale |
 | DB | `DATABASE_URL`, `TEST_DATABASE_URL` | — | Test e2e bắt buộc tên DB kết thúc `_test` |
-| Auth | `JWT_SECRET`, `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN`, `GOOGLE_CLIENT_ID` | —, 15m, 7d, rỗng | `JWT_SECRET` rỗng hoặc còn giá trị mẫu `thay-bang…` thì app không khởi động ([main.ts](../../server/src/main.ts)) |
-| AI | `MODEL_PROVIDER`, `MODEL_ID`, `MODEL_FALLBACK_IDS`, `AI_FAST_MODEL_ID`, `AI_FAST_FALLBACK_IDS`, `MAIN_TASK_PROVIDERS`, `FAST_TASK_PROVIDERS`, `AI_CHAIN_BUDGET_MS`, `AI_HEALTHCHECK_*`, `AI_PROBE_TIMEOUT_MS`, `AI_CIRCUIT_BREAKER_*`, `AI_STRUCTURED_OUTPUTS`, khoá từng lõi (`AI_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `GOOGLE_GEMINI_API_KEY`, `UNOROUTER_API_KEY`, `KILO_API_KEY`, `OMNIROUTE_*`, `OPENCODE_*`) | omniroute, rỗng, …, 240000 | Chi tiết ở [ai-platform.md](./modules/ai-platform.md#15-integrations) |
-| Quét | `PORTALS_DIR`, `SCRAPER_*`, `SCRAPE_CRON_ENABLED`, `SCRAPE_CRON_SCHEDULE`, `CRON_TIMEZONE` | `../.agents/skills`, …, true, `0 23 * * *`, `Asia/Ho_Chi_Minh` | [job-scraping.md](./modules/job-scraping.md#15-integrations) |
+| Auth | `JWT_SECRET`, `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN`, `GOOGLE_CLIENT_ID`, `COOKIE_DOMAIN` | —, 15m, 7d, rỗng, rỗng | `JWT_SECRET` rỗng hoặc còn giá trị mẫu `thay-bang…` thì app không khởi động ([main.ts](../../server/src/main.ts)) |
+| AI | `MODEL_PROVIDER`, `MODEL_ID`, `MODEL_FALLBACK_IDS`, `AI_FAST_MODEL_ID`, `AI_FAST_FALLBACK_IDS`, `MAIN_TASK_PROVIDERS`, `FAST_TASK_PROVIDERS`, `AI_CHAIN_BUDGET_MS`, `AI_HEALTHCHECK_*`, `AI_PROBE_TIMEOUT_MS`, `AI_CIRCUIT_BREAKER_*`, `AI_STRUCTURED_OUTPUTS`, `AI_HEDGE_AFTER_MS`, `MODEL_BLACKLIST_FILE`, `BLACKLIST_REGEN_SCHEDULE`, khoá từng lõi (`AI_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `GOOGLE_GEMINI_API_KEY`, `UNOROUTER_API_KEY`, `KILO_API_KEY`, `MOTAPIS_API_KEY`, `OMNIROUTE_*`, `OPENCODE_*`) | omniroute, rỗng, …, 240000 | Chi tiết ở [ai-platform.md](./modules/ai-platform.md#15-integrations) |
+| Quét | `PORTALS_DIR`, `SCRAPER_*`, `SCRAPINGANT_API_KEY`, `ZENROWS_API_KEY`, `SCRAPE_CRON_ENABLED`, `SCRAPE_CRON_SCHEDULE`, `CRON_TIMEZONE` | `../.agents/skills`, …, rỗng, rỗng, true, `0 23 * * *`, `Asia/Ho_Chi_Minh` | [job-scraping.md](./modules/job-scraping.md#15-integrations) |
 | Đối chiếu | `MATCH_MIN_PERCENT`, `MATCH_AI_AUTO`, `MATCH_AI_TOP_N`, `MATCH_AI_MAX_PER_RUN`, `MATCH_AI_COOLDOWN_HOURS`, `SKILL_DICTIONARY_MODEL_ID` | 50, false, 3, 300, 6, rỗng | [matching.md](./modules/matching.md) |
 | Reconcile | `RECONCILE_CRON_ENABLED`, `RECONCILE_CRON_SCHEDULE`, `QUEUE_POLICY_MIGRATE` | true, `*/10 * * * *`, rỗng | [platform-operations.md](./modules/platform-operations.md) |
+| Thông báo đẩy | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `JOB_ALERT_CRON_SCHEDULE` | rỗng, rỗng, rỗng, `30 7 * * *` | Thiếu khoá VAPID thì cả nhắc học lẫn báo tin mới tự tắt ([09-notifications.md](./09-notifications.md)) |
+| Gửi thư | `RESEND_API_KEY`, `MAIL_FROM`, `MAIL_REPLY_TO`, `WEB_URL` | rỗng | Rỗng thì **không đăng ký được tài khoản mật khẩu mới** ([auth.md](./modules/auth.md)) |
+| Chấm CV cho khách | `CV_CHECK_AI_PER_GUEST_PER_DAY`, `CV_CHECK_AI_PER_DAY`, `CV_CHECK_MAX_OUTPUT_TOKENS`, `GUEST_KEY_SECRET` | 10, 100, 6000, rỗng (dùng `JWT_SECRET`) | [cv-check.md](./modules/cv-check.md), [ADR 0021](../adr/0021-cham-cv-cho-khach.md) |
+| Phỏng vấn giọng nói | `MOCK_INTERVIEW_VOICE_MODEL`, `MOCK_INTERVIEW_VOICE_NAME`, `MOCK_INTERVIEW_VOICE_SESSION_MINUTES`, `MOCK_INTERVIEW_VOICE_DAILY_MINUTES`, `MOCK_INTERVIEW_MAX_QUESTIONS` | `gemini-3.8-live`, `Kore`, 20, 30, 20 | [ADR 0019](../adr/0019-phong-van-giong-noi.md) |
+| Tiện ích | `EXT_AUTOFILL_ANSWER_DAILY_LIMIT`, `EXT_UPSKILL_PLAN_DAILY_LIMIT`, `CV_BULLET_REWRITE_DAILY_LIMIT` | 30, 20, 20 | Hạn mức AI theo người mỗi 24 giờ |
 | Rate limit | `THROTTLE_TTL_MS`, `THROTTLE_LIMIT`, `THROTTLE_DISABLED` | 60000, 120, false | `THROTTLE_DISABLED=true` chỉ dành cho test |
-| Web | `SERPER_API_KEY`, `SERPER_URL`, `SERPER_MAX_RESULTS`, `AGENT_FETCH_TIMEOUT_MS`, `AGENT_FETCH_MAX_BYTES` | rỗng, …, 5, 20000, 2000000 | Serper rỗng = tìm hiểu công ty trả bản UNKNOWN |
+| Web | `TAVILY_API_KEY`, `TAVILY_URL`, `SERPER_API_KEY`, `SERPER_URL`, `SERPER_MAX_RESULTS`, `AGENT_FETCH_TIMEOUT_MS`, `AGENT_FETCH_MAX_BYTES` | rỗng, …, 5, 20000, 2000000 | Tavily là nguồn chính, Serper dự phòng; **cả hai** rỗng = tìm hiểu công ty trả bản UNKNOWN |
 | Tài liệu | `PDF_SERVICE_URL` | rỗng (= dùng `docker run`) | Thiếu trên server thì xuất PDF hỏng lúc người dùng bấm |
 | Lưu file | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | rỗng | |
 | Skill | `SKILLS_DIR` | `../.claude/skills` | Phải trỏ ra gốc repo, không phải `server/.claude` |
@@ -191,6 +196,7 @@ Kiểm trước khi coi thay đổi là xong: `pnpm lint && pnpm test && pnpm te
 | `omniroute`, `opencode`, `pdf` | Image dựng sẵn trên ghcr, server chỉ `pull` | |
 | CI | Lint skill, security guard, typecheck + test từng portal CLI, build/lint backend, Trivy, build + push image | [ci.yml](../../.github/workflows/ci.yml) |
 | Máy chủ đích | Oracle Cloud Always Free (ARM A1), Caddy đứng trước (`TRUST_PROXY=1`) | [DEPLOY-ORACLE.md](../DEPLOY-ORACLE.md) |
+| App Android | Vỏ Capacitor (`appId com.careelot.app`) bọc WebView trỏ thẳng site đã deploy, nên giữ nguyên SSR và cookie của Next; đổi đích bằng `CAP_SERVER_URL` trước `cap sync` | [capacitor.config.ts](../../../ui-ai-job-search/capacitor.config.ts) |
 
 > **Possible Business Rule:** chạy nhiều bản app thì chỉ đúng **một** bản được giữ cron (`SCRAPE_CRON_ENABLED`, `RECONCILE_CRON_ENABLED`); cờ "đang chạy" của cron nằm trong bộ nhớ tiến trình ([platform-operations.md#R8](./modules/platform-operations.md)).
 

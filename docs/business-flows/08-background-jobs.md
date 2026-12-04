@@ -7,8 +7,8 @@
 
 - **Hàng đợi:** pg-boss trên cùng Postgres (schema `pgboss`), 11 hàng đợi cố định tạo lúc khởi động với policy `exclusive` — mỗi `(queue, singletonKey)` có tối đa một việc chưa xong; gửi trùng bị bỏ im lặng (`send` trả `null`). `batchSize` 1, poll 2 s. `singletonKey` do code suy ra từ payload, không để người gọi tự đặt ([queue-key.ts](../../server/src/modules/queue/queue-key.ts)).
 - **Song song:** đọc từ bảng `queue_configs` (admin sửa ở `/queues`) **lúc đăng ký worker** — đổi xong phải khởi động lại worker (ADR [0010](../adr/0010-hang-doi.md)).
-- **Cron:** dựng bằng `new CronJob(..., timeZone = CRON_TIMEZONE)`; không dùng `@Cron`. Mặc định `Asia/Ho_Chi_Minh`.
-- **Vai tiến trình:** worker và cron chỉ chạy khi `APP_ROLE` là `worker` hoặc `all` — trừ `ai.healthcheck` chạy ở mọi vai.
+- **Cron:** dựng bằng `new CronJob(..., timeZone = CRON_TIMEZONE)` và đăng ký qua `SchedulerRegistry`; không dùng `@Cron`. Mặc định `Asia/Ho_Chi_Minh`. Riêng `learning.study-reminder` chạy mỗi 15 phút nên không cần timezone — nó tự quy đổi giờ Việt Nam trong code.
+- **Vai tiến trình:** worker và cron chỉ chạy khi `APP_ROLE` là `worker` hoặc `all` — trừ `ai.healthcheck` và `ai.blacklist-regen` chạy ở mọi vai (mỗi tiến trình giữ bể model và blacklist riêng trong RAM).
 - **Không tự thử lại `FAILED`.** Worker bắt lỗi và ghi `FAILED`; người dùng bấm lại. Reconcile chỉ đụng `PENDING`/`RUNNING`.
 
 ## 2. Cron
@@ -17,9 +17,16 @@
 |---|---|---|---|---|---|---|
 | `scrape.nightly` | `0 23 * * *` (`SCRAPE_CRON_SCHEDULE`) | `CRON_TIMEZONE` | `SCRAPE_CRON_ENABLED` | worker/all | Mỗi đêm tạo một `ScrapeRun` hệ thống (`userId = null`) cho từng portal và xếp `scrape.run` | [job-scraping.md](./modules/job-scraping.md) |
 | `reconcile.stuck-work` | `*/10 * * * *` (`RECONCILE_CRON_SCHEDULE`) | `CRON_TIMEZONE` | `RECONCILE_CRON_ENABLED` | worker/all | Nhặt việc `PENDING`/`RUNNING` quá 10 phút: xếp lại hoặc đánh `FAILED` | [platform-operations.md](./modules/platform-operations.md) |
-| `ai.healthcheck` *(2026-10-19, chưa commit)* | `35 23 * * *` (`AI_HEALTHCHECK_SCHEDULE`) + lúc khởi động | `CRON_TIMEZONE` | `AI_HEALTHCHECK_ENABLED` | **mọi vai** | Probe model các lõi, dựng lại bể main/fast | [ai-platform.md](./modules/ai-platform.md) |
+| `ai.healthcheck` *(2026-10-19)* | `35 23 * * *` (`AI_HEALTHCHECK_SCHEDULE`) + lúc khởi động | `CRON_TIMEZONE` | `AI_HEALTHCHECK_ENABLED` | **mọi vai** | Probe model các lõi, dựng lại bể main/fast | [ai-platform.md](./modules/ai-platform.md) |
+| `learning.study-reminder` *(2026-10-23)* | `*/15 * * * *` (cố định trong code, không có biến) | — | Tự tắt khi thiếu `VAPID_*` | worker/all | Đẩy Web Push nhắc học 15 phút trước giờ học người dùng chọn | [upskill.md](./modules/upskill.md), [ADR 0018](../adr/0018-nhac-hoc-web-push.md) |
+| Báo tin mới *(2026-10-25)* | `30 7 * * *` (`JOB_ALERT_CRON_SCHEDULE`) | `CRON_TIMEZONE` | Tự tắt khi thiếu `VAPID_*` | worker/all | Đẩy Web Push tin mới của "Việc làm phù hợp" và của công ty đang theo dõi, tối đa một lần/ngày/người | [jobs.md](./modules/jobs.md) |
+| `ai.blacklist-regen` *(2026-11-01)* | `BLACKLIST_REGEN_SCHEDULE` — **mặc định rỗng = tắt**; `.env.example` gợi ý `0 3 * * 0` | `CRON_TIMEZONE` | Chính biến lịch (rỗng thì không đăng ký) | **mọi vai** (cùng tiến trình nạp blacklist) | Dựng lại `model-blacklist.json` từ `ai_calls` 7 ngày: cặp (lõi, model) \> 5 lượt mà 0% thành công. Cũng chạy một lượt lúc khởi động khi lịch khác rỗng | [ai-platform.md](./modules/ai-platform.md), BR-AI-44 |
 
-Cả ba bỏ lượt nếu lượt trước của **cùng tiến trình** chưa xong (cờ trong bộ nhớ).
+Ba cron đầu bỏ lượt nếu lượt trước của **cùng tiến trình** chưa xong (cờ trong bộ nhớ). Nhắc học và báo tin mới không cần cờ đó: một lượt chỉ là vài truy vấn cộng gửi push, và báo tin mới còn giành chỗ bằng `jobAlertSentAt` nên lượt chồng nhau không gửi trùng.
+
+### 2.0 Hai cron Web Push
+
+Chi tiết nội dung thông báo, cách đăng ký thiết bị, cách tắt theo người dùng và cách xử lý thiết bị đã huỷ: [09-notifications.md](./09-notifications.md). Hai cron chỉ đăng ký khi có đủ `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`; thiếu thì ghi một dòng log lúc khởi động và im lặng bỏ qua.
 
 ### 2.1 `scrape.nightly` — từng bước
 
@@ -40,6 +47,8 @@ Chi tiết: [job-scraping.md §4](./modules/job-scraping.md#4-business-flow).
 | `interview_preps`, `profile_drafts`, `job_requirements` | > 10 phút theo `updatedAt` | `FAILED` |
 | `upskill_reports` | > 10 phút theo `createdAt` (bảng không có `updatedAt`) | `FAILED` |
 | `scrape_runs` | `RUNNING` > 4 giờ (theo `startedAt`) hoặc `PENDING` > 12 giờ | `FAILED` |
+
+Mỗi lượt cron, sau `ReconcileService.run()` còn gọi `RetentionService.purge()` *(2026-10-28)*: xoá `ai_calls` và `usage_counters` quá 90 ngày, `email_codes` quá 1 ngày ([retention.service.ts](../../server/src/modules/reconcile/services/retention.service.ts), BR-OPS-38).
 
 Admin chạy ngay: `POST /api/admin/reconcile/run-now` (202). Test ghim danh sách bảng: [reconcile.service.spec.ts](../../server/test/unit/modules/reconcile/reconcile.service.spec.ts).
 
@@ -69,6 +78,9 @@ Thứ tự timeout bắt buộc: một lượt gọi model (90/120/180 s) \< `AI
 | `scrape.nightly` | ❌ | Cờ "đang chạy" trong bộ nhớ: mỗi bản tạo một bộ `ScrapeRun` → quét trùng mọi portal, tăng nguy cơ bị chặn IP. Phải tắt `SCRAPE_CRON_ENABLED` ở mọi bản trừ một ([.env.example](../../server/.env.example), [platform-operations.md#R8](./modules/platform-operations.md)) |
 | `reconcile.stuck-work` | ⚠️ | Hành động idempotent nhờ `singletonKey` và điều kiện trạng thái, nhưng vẫn nên chạy một bản |
 | `ai.healthcheck` | ⚠️ | Chạy ở mọi tiến trình (kể cả `api`), nhân số lượt probe lên gateway free ([platform-operations.md#R6](./modules/platform-operations.md)); bể model vốn nằm riêng trong RAM từng tiến trình |
+| Báo tin mới | ✅ | Giành chỗ có điều kiện trên `users.jobAlertSentAt` (đầu ngày VN) nên nhiều bản cũng chỉ gửi một lần/người/ngày |
+| `learning.study-reminder` | ❌ | Không có mốc giành chỗ: mỗi bản chạy sẽ gửi thêm một thông báo cho cùng ô giờ. Chạy một bản, hoặc đặt `APP_ROLE=api` ở các bản còn lại |
+| `ai.blacklist-regen` | ⚠️ | Mỗi bản tự quét `ai_calls` và tự ghi `model-blacklist.json` của riêng nó; cùng dữ liệu nên kết quả giống nhau, nhưng ghi file đồng thời thì bản cuối thắng |
 | Nhịp portal, cầu dao `BLOCKED` | ❌ | Trong RAM; hai worker không thấy nhau ([job-scraping.md#R3](./modules/job-scraping.md)) |
 | Concurrency `queue_configs` | ⚠️ | Chỉ áp lúc khởi động; tiến trình `api` hiện số mới dù worker chạy số cũ ([admin-console.md#R1](./modules/admin-console.md)) |
 

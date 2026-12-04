@@ -11,6 +11,7 @@
 | Access token | `typ = access`, hạn `JWT_ACCESS_EXPIRES_IN` (15m), cookie `aijob_token` path `/` | [auth.cookie.ts](../../server/src/modules/auth/auth.cookie.ts) |
 | Refresh token | `typ = refresh`, hạn `JWT_REFRESH_EXPIRES_IN` (7d), cookie `aijob_refresh` **path `/api/auth/refresh`** — chỉ đi qua mạng khi gọi refresh | [auth.cookie.ts](../../server/src/modules/auth/auth.cookie.ts) |
 | Payload | `{ sub, email, typ, ver }` — `ver` = `User.tokenVersion` | [jwt-payload.ts](../../server/src/modules/auth/jwt-payload.ts) |
+| Ext token *(2026-11-01)* | `typ = ext`, hạn 30 ngày, **không** đặt cookie — tiện ích Chrome tự giữ và gửi qua header `Authorization`; chỉ `ExtAuthGuard` nhận, chỉ dùng cho `/api/ext/*`; thu hồi bằng `tokenVersion` như hai loại trên | [ext.md](./modules/ext.md), [ADR 0022](../adr/0022-ext-token-tien-ich.md) |
 | Cờ cookie | `httpOnly`, `sameSite=lax`, `secure` khi production, `domain = COOKIE_DOMAIN` nếu có. `maxAge` cố định 15 phút / 7 ngày (không đọc theo biến hạn JWT — [auth.md#R5](./modules/auth.md)) | [auth.cookie.ts](../../server/src/modules/auth/auth.cookie.ts) |
 | Body đăng nhập | Chỉ `{ user }`, **không** trả token trong JSON | [auth.controller.ts](../../server/src/modules/auth/auth.controller.ts) |
 | Đọc token | Cookie trước, header `Authorization: Bearer` sau | [jwt.strategy.ts](../../server/src/modules/auth/jwt.strategy.ts) |
@@ -43,13 +44,17 @@ sequenceDiagram
 
 | Luồng | Endpoint | Tóm tắt | Chi tiết |
 |---|---|---|---|
-| Đăng ký | `POST /api/auth/register` | Email trim + lowercase, mật khẩu 8–72, tên 1–200; tạo `User` (role USER) kèm `Profile` rỗng; trùng email → 409 `Email đã được đăng ký`; trả 201 + cookie | [auth.md — Luồng A](./modules/auth.md#4-business-flow) |
+| Đăng ký — bước 1 *(2026-11-10)* | `POST /api/auth/register` | Email trim + lowercase, mật khẩu 8–72, tên 1–200; **chưa tạo gì trong `users`** — chỉ gửi mã 6 số qua Resend và giữ `name`/`passwordHash`/`ref` trong `email_codes`. Trùng email → 409 `Email đã được đăng ký`; trả **202** `{verificationRequired, email}` | [auth.md — Luồng A](./modules/auth.md#4-business-flow), [ADR 0023](../adr/0023-xac-minh-email.md) |
+| Đăng ký — bước 2 *(2026-11-10)* | `POST /api/auth/verify-code` | Nhập đúng mã → **tạo `User`** (role USER) kèm `Profile` rỗng, đặt `emailVerifiedAt`, trả 200 + cookie. Mã lưu dạng HMAC, sống 10 phút, sai quá 5 lần thì phải xin mã mới | Luồng A |
+| Xin lại mã *(2026-11-10)* | `POST /api/auth/resend-code` | Gửi lại mã cho đăng ký đang chờ; chặn gửi lại trong 60 giây, và `@ThrottleMail` 3 lượt/giờ | Luồng A |
+| Xoá tài khoản *(2026-10-28)* | `DELETE /api/auth/account` | Xoá `ai_calls` của người gọi rồi xoá hàng `users` trong một transaction (bảng con cascade), sau đó xoá file của họ trên R2; lỗi xoá file chỉ ghi log | [auth.md](./modules/auth.md#4-business-flow), [05 §6](./05-database-overview.md#6-chiến-lược-xoá) |
 | Đăng nhập | `POST /api/auth/login` | Sai email hay sai mật khẩu cùng một câu 401 `Email hoặc mật khẩu không đúng`; tài khoản chỉ Google cũng nhận câu này | Luồng B |
 | Google | `POST /api/auth/google` | Kiểm ID token (audience = `GOOGLE_CLIENT_ID`, `email_verified`); tìm theo `googleId` rồi theo email; liên kết vào tài khoản mật khẩu thì **xoá `passwordHash` và tăng `tokenVersion`**; email đã gắn Google khác → 409 | Luồng C |
 | Gia hạn | `POST /api/auth/refresh` | Đọc cookie refresh; kiểm `typ = refresh` và `ver`; phát cặp mới. Không xoay vòng: refresh cũ còn dùng được tới hết hạn | Luồng D |
-| Đăng xuất | `POST /api/auth/logout` | `@Public`, chỉ xoá hai cookie; **không** tăng `tokenVersion` | Luồng E |
+| Đăng xuất | `POST /api/auth/logout` | `@Public`; xoá hai cookie **và** tăng `tokenVersion` để thu hồi token đã phát *(2026-10-28)* | Luồng E |
 | Tài khoản hiện tại | `GET /api/auth/me` | Trả `{ id, email, name, role }` đọc tươi từ DB | Luồng F |
-| Đổi mật khẩu / quên mật khẩu / xác thực email | — | **Không tồn tại trong code** (grep `password` trong `modules/auth` chỉ có register/login) | [auth.md#R3](./modules/auth.md) |
+| Xác minh email | `POST /api/auth/verify-code`, `POST /api/auth/resend-code` | **Đã có từ 2026-11-10** (xem hai dòng đầu bảng). Tài khoản mật khẩu tạo trước mốc đó có `emailVerifiedAt = null` và phải nhập mã ở lần đăng nhập tới | [ADR 0023](../adr/0023-xac-minh-email.md) |
+| Đổi mật khẩu / quên mật khẩu | — | **Không tồn tại trong code** | [auth.md#R3](./modules/auth.md) |
 
 ## 3. Xác thực mỗi request
 
@@ -62,9 +67,10 @@ sequenceDiagram
 
 | Cách | Có trong code? | Hiệu lực |
 |---|---|---|
-| Tăng `User.tokenVersion` | Có, **chỉ** ở nhánh liên kết Google | Mọi access/refresh token cũ bị từ chối ngay |
-| Đăng xuất | Có | Chỉ xoá cookie ở trình duyệt đó; token đã bị sao chép vẫn dùng được tới hết hạn |
-| "Đăng xuất mọi thiết bị" / thu hồi theo admin | Không | — |
+| Tăng `User.tokenVersion` | Có: nhánh liên kết Google, **và mỗi lần đăng xuất** *(2026-10-28)* | Mọi access/refresh token cũ bị từ chối ngay |
+| Đăng xuất | Có | Xoá hai cookie **và** tăng `tokenVersion` có điều kiện (`where: { id, tokenVersion: payload.ver }`) nên token đã bị sao chép cũng hết hiệu lực. Access token hỏng/thiếu thì chỉ xoá cookie *(2026-10-28)* |
+| "Đăng xuất mọi thiết bị" | Có, như hệ quả | `tokenVersion` là một số cho cả tài khoản, nên đăng xuất ở một thiết bị đẩy mọi thiết bị khác ra luôn |
+| Thu hồi theo admin | Không | — |
 | Hạ quyền ADMIN → USER | Có (admin) | Có hiệu lực ngay request kế vì role đọc từ DB, không cần thu hồi token |
 
 ## 5. Xác thực phía frontend
@@ -91,7 +97,11 @@ Không tồn tại trong code: không có WebSocket/SSE có xác thực riêng. 
 | User mất hoặc phiên bị thu hồi (khi refresh) | 401 | `Phiên đăng nhập đã kết thúc` |
 | Token thiếu/sai ở route bảo vệ | 401 | `Bạn cần đăng nhập để tiếp tục, hoặc phiên đăng nhập đã hết hạn.` |
 | Thiếu vai trò | 403 | `Không có quyền truy cập` |
+| Mã xác minh sai | 400 | `Mã không đúng. Bạn còn <N> lần thử.` *(2026-11-10)* |
+| Mã hết hạn, sai quá 5 lần, hoặc không có đăng ký đang chờ | 400 | `Mã này đã hết hạn hoặc bị nhập sai quá 5 lần nên không dùng được nữa. Gửi mã mới để tiếp tục.` *(2026-11-10)* |
+| Xin lại mã trong vòng 60 giây | 429 | `Mã vừa được gửi. Đợi <N> giây rồi gửi lại.` *(2026-11-10)* |
 | Quá 10 lượt/phút ở register/login/google/refresh | 429 | `Bạn thao tác quá nhanh. Hãy đợi một lát rồi thử lại.` |
+| Quá 3 lượt/giờ ở `resend-code` (`@ThrottleMail`) | 429 | `Bạn thao tác quá nhanh. Hãy đợi một lát rồi thử lại.` *(2026-11-10)* |
 
 Nguồn từng dòng: [auth.md §13](./modules/auth.md#13-exceptions).
 
@@ -103,8 +113,10 @@ Nguồn từng dòng: [auth.md §13](./modules/auth.md#13-exceptions).
 | ✅ Chống dò tài khoản | Một thông điệp cho mọi sai sót đăng nhập, bcrypt luôn chạy (hash đệm) |
 | ✅ Role đọc tươi | Hạ quyền không chờ token hết hạn |
 | ✅ Mặc-định-đóng | Route mới không gắn `@Public()` thì tự cần đăng nhập |
-| ⚠️ Không thu hồi khi đăng xuất, refresh không xoay vòng | [auth.md#R1, R2](./modules/auth.md) — 🟡 |
-| ⚠️ Không xác thực email, không đặt lại mật khẩu; liên kết Google xoá mật khẩu vĩnh viễn | [auth.md#R3](./modules/auth.md) — 🟡 |
+| ✅ Đăng xuất thu hồi token *(2026-10-28)* | Tăng `tokenVersion` có điều kiện; `auth.md#R1` đã đóng |
+| ⚠️ Refresh không xoay vòng | [auth.md#R2](./modules/auth.md) — 🟡 |
+| ✅ Bắt buộc xác minh email khi đăng ký bằng mật khẩu *(2026-11-10)* | Mã 6 số, lưu HMAC, 10 phút, 5 lần thử; tài khoản chỉ tồn tại sau khi nhập đúng ([ADR 0023](../adr/0023-xac-minh-email.md)) |
+| ⚠️ Không đặt lại mật khẩu; liên kết Google xoá mật khẩu vĩnh viễn | [auth.md#R3](./modules/auth.md) — 🟡 |
 | ⚠️ Throttle đăng nhập chỉ theo IP, phụ thuộc `TRUST_PROXY` đúng | [auth.md#R6](./modules/auth.md) — 🟡 |
 | ⚠️ `MaxLength(72)` đếm ký tự, bcrypt cắt 72 **byte** (chữ có dấu chiếm 2–3 byte) | [auth.md#R4](./modules/auth.md) — 🟢 |
 | ℹ️ CSRF | Dựa vào `sameSite=lax` + CORS `origin` cụ thể với `credentials: true` ([main.ts](../../server/src/main.ts)); không có token CSRF riêng |

@@ -8,7 +8,7 @@
 | Mục tiêu | Diễn giải |
 |---|---|
 | Một màn hình tổng hợp tình trạng tìm việc | `GET /dashboard` gom trong MỘT request: độ hoàn thiện hồ sơ, thị trường tin trong ngành 7 ngày, số việc phù hợp, điểm trung bình, 6 việc đang chờ, khoảng trống kỹ năng, hành trình (CV/đơn/phỏng vấn thử), mục tiêu tuần, chuỗi ngày hoạt động, việc đang dở, gợi ý, số đơn, "điểm hôm nay" ([dashboard.service.ts:138](../../../server/src/modules/dashboard/dashboard.service.ts#L138)) |
-| Cấp riêng danh sách kỹ năng thiếu | `GET /dashboard/skill-gaps` trả 6 kỹ năng đầu, dùng cho trang Hồ sơ mà không phải tải cả trang Tổng quan ([dashboard.service.ts:131](../../../server/src/modules/dashboard/dashboard.service.ts#L131)) |
+| Cấp riêng danh sách kỹ năng thiếu | `GET /api/dashboard/skill-gaps` trả 6 kỹ năng đầu, dùng cho trang Hồ sơ mà không phải tải cả trang Tổng quan ([dashboard.service.ts:131](../../../server/src/modules/dashboard/dashboard.service.ts#L131)) |
 | Thuần đường ĐỌC | Không gọi model, không ghi database; chỉ truy vấn SQL + hàm thuần trong `dashboard.utils.ts` |
 
 **Điểm mấu chốt:**

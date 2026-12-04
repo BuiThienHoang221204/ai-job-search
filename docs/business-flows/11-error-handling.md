@@ -84,7 +84,7 @@ Việc nền không trả HTTP lỗi: worker ghi `status = FAILED` + `error` (th
 
 | Module | Tình huống tiêu biểu | Bảng đầy đủ |
 |---|---|---|
-| auth | 409 email trùng, 401 sai mật khẩu/refresh | [auth.md §13](./modules/auth.md#13-exceptions) |
+| auth | 409 email trùng, 401 sai mật khẩu/refresh; 400 mã xác minh sai hoặc hết hiệu lực, 429 xin lại mã trong 60 giây *(2026-11-10)* | [auth.md §13](./modules/auth.md#13-exceptions) |
 | profile | 400 mã ngành không thuộc danh mục, 400 gửi `occupationCode` qua `PUT` | [profile.md §13](./modules/profile.md#13-exceptions) |
 | cv-import | 400 PDF scan/mật khẩu/quá 10 MB, 409 retry thua đua | [cv-import.md §13](./modules/cv-import.md#13-exceptions) |
 | jobs | 404 tin không tồn tại | [jobs.md §13](./modules/jobs.md#13-exceptions) |
@@ -98,6 +98,11 @@ Việc nền không trả HTTP lỗi: worker ghi `status = FAILED` + `error` (th
 | upskill | 400 vượt 3 kỹ năng đang học | [upskill.md §13](./modules/upskill.md#13-exceptions) |
 | company-research | 400 tin không ghi rõ công ty, 409 làm mới trong vòng 1 giờ | [company-research.md §13](./modules/company-research.md#13-exceptions) |
 | salary | 404 vị trí | [salary.md §13](./modules/salary.md#13-exceptions) |
+| market | 404 slug lạ hoặc ngành dưới 100 tin, 429 vượt trần khách | [market.md §13](./modules/market.md#13-exceptions) |
+| cv-check | 429 quá 10 lượt/10 phút theo IP; hết trần AI thì **không** lỗi — trả điểm chế độ `quick` kèm `reason` | [cv-check.md §13](./modules/cv-check.md#13-exceptions) |
+| ext | 401 ext token thiếu/sai/bị thu hồi, 400 link tin không hợp lệ, 400 hồ sơ chưa đủ để xem kỹ năng thiếu, 429 hết hạn mức nhờ AI viết | [ext.md §13](./modules/ext.md#13-exceptions) |
+| referrals | Không có lỗi riêng: thưởng chỉ ghi khi đủ điều kiện, phần người dùng thấy là câu hết phút giọng nói ở mock-interview | [referrals.md §13](./modules/referrals.md#13-exceptions) |
+| dashboard | Không ném exception nghiệp vụ nào: chỉ 401 của guard và 429 throttle mặc định | [dashboard.md §13](./modules/dashboard.md#13-exceptions) |
 | admin-console | 400 tự hạ quyền / gộp vào chính nó | [admin-console.md §13](./modules/admin-console.md#13-exceptions) |
 | ai-platform | 503 bể model rỗng, 404 skill | [ai-platform.md §13](./modules/ai-platform.md#13-exceptions) |
 | platform-operations | 413, 400 JSON, 500 chung | [platform-operations.md §13](./modules/platform-operations.md#13-exceptions) |

@@ -41,6 +41,19 @@
 | Tra cứu lương / Khung lương đàm phán | `SalaryReference` / `salaryGuide` (`floor`, `target`, `ceiling`) | [salary](./modules/salary.md) |
 | Tổng quan | `/dashboard`: điểm hôm nay, việc đang chờ, chuỗi ngày, mục tiêu tuần | [dashboard](./modules/dashboard.md) |
 | Nhặt việc rơi | Reconcile: xử lý việc `PENDING`/`RUNNING` kẹt quá 10 phút | [platform-operations](./modules/platform-operations.md) |
+| Chấm CV / Phân tích CV | `POST /api/cv-check`: khách nộp CV, pdf.js đọc chữ ở **trình duyệt**, model tách dòng và nhận xét, **code** cho điểm. Route công khai duy nhất gọi model *(2026-10-27)* | [cv-check](./modules/cv-check.md) |
+| ATS | Hệ thống lọc hồ sơ tự động của nhà tuyển dụng. Thẻ "ATS đọc ra gì" cho thấy phần máy đọc được từ CV *(2026-10-27)* | [cv-check](./modules/cv-check.md) |
+| Chế độ chấm nhanh (`quick`) | Hết trần AI, model lỗi hay PDF không có chữ: vẫn trả điểm bằng code kèm `reason`, không có nhận xét | [cv-check](./modules/cv-check.md) |
+| Tiện ích / Extension | Tiện ích Chrome lưu tin từ mọi trang về Careelot và "Soi kỹ bằng AI"; đăng nhập bằng **ext token** riêng *(2026-11-01)* | [ext](./modules/ext.md) |
+| Ext token | JWT `typ = ext`, hạn 30 ngày, chỉ gọi được `/api/ext/*`, thu hồi qua `tokenVersion` | [ext](./modules/ext.md), [ADR 0022](../adr/0022-ext-token-tien-ich.md) |
+| Tin nguồn extension | `Job.source = 'extension'`: chỉ hiện trong danh sách đã lưu của chủ, bị loại khỏi feed, "Việc làm phù hợp", trang công khai và match của người khác | [ext](./modules/ext.md) |
+| Phỏng vấn bằng giọng nói | Buổi luyện qua Gemini Live; server cấp token khoá cấu hình, trần 30 phút/24 giờ *(2026-10-24)* | [mock-interview](./modules/mock-interview.md), [ADR 0019](../adr/0019-phong-van-giong-noi.md) |
+| Mã xác minh email | Mã 6 số gửi qua Resend; tài khoản mật khẩu chỉ được tạo khi nhập đúng. Lưu dạng HMAC trong `email_codes`, 10 phút, 5 lần thử *(2026-11-10)* | [auth](./modules/auth.md), [ADR 0023](../adr/0023-xac-minh-email.md) |
+| Nhắc học | Web Push 15 phút trước giờ học người dùng chọn *(2026-10-23)* | [upskill](./modules/upskill.md), [ADR 0018](../adr/0018-nhac-hoc-web-push.md) |
+| Báo tin mới | Web Push 07:30 giờ VN, tin mới phù hợp và tin của công ty đang theo dõi, tối đa một lần/ngày *(2026-10-25)* | [jobs](./modules/jobs.md) |
+| Mời bạn bè | Mã giới thiệu `users.referralCode`; người được mời điền hồ sơ có ngành khác `OTHER` thì **cả hai** được +15 phút giọng nói, người mời chỉ được tính cho 10 người đầu *(2026-10-26)* | [referrals](./modules/referrals.md) |
+| Gợi ý khi gõ | `GET /api/public/jobs/suggest`: chức danh và công ty kèm số tin, chỉ SQL, mở cho khách *(2026-11-11)* | [jobs](./modules/jobs.md) |
+| Báo cáo thị trường | `/api/public/market`: số liệu tổng hợp theo ngành, chỉ mở cho ngành có từ 100 tin | [market](./modules/market.md) |
 
 ## 2. Thuật ngữ kỹ thuật
 
@@ -101,6 +114,9 @@
 | Admin: "Tính lại phân loại tin" | `POST /api/admin/jobs/backfill-taxonomy` |
 | Admin: "Sức khoẻ AI" / "Bể model & cầu dao" / "Kiểm tra ngay" | `/ai-health`, `GET/POST /api/admin/ai/models/health(-check)` |
 | Admin: "Hàng đợi" / "Bảo trì dữ liệu" | `/queues` / `/maintenance` |
+| "Soi kỹ" (tiện ích) | Chấm điểm AI một tin ngay trên trang nguồn, cùng `match.evaluate` của web |
+| "Nhờ AI viết" (tiện ích) | `POST /api/ext/autofill/answer`, trần 30 lượt/24 giờ |
+| "Kỹ năng còn thiếu" (tiện ích) | `POST /api/ext/upskill/gaps` — đối chiếu bằng **code**, không gửi hồ sơ ra AI |
 
 ## 4. Đối chiếu enum ↔ nghĩa tiếng Việt
 

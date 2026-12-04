@@ -635,6 +635,7 @@ stateDiagram-v2
 | DTO sai / trường lạ | 400 | Mảng thông điệp tiếng Việt, mặc định `Dữ liệu gửi lên không hợp lệ` | [validation-message.ts:151](../../../server/src/common/validation-message.ts#L151) |
 | Lời gọi AI không tồn tại | 404 | `Không tìm thấy lời gọi AI: ${id}` | [admin.service.ts:141](../../../server/src/modules/admin/services/admin.service.ts#L141) |
 | Tin không tồn tại | 404 | `Không tìm thấy tin: ${id}` | [admin-jobs.service.ts:138](../../../server/src/modules/admin/services/admin-jobs.service.ts#L138) |
+| `re-extract` quá 100 tin một lần (trần của service, chặn cả khi gọi từ CLI/cron chứ không chỉ qua DTO) | 400 | `Mỗi lần chỉ rút lại tối đa 100 tin.` | [admin-jobs.service.ts](../../../server/src/modules/admin/services/admin-jobs.service.ts) |
 | Kỹ năng không tồn tại (detail, rename, move đích, merge) | 404 | `Không tìm thấy kỹ năng: ${id}` | [admin-skills.service.ts:93](../../../server/src/modules/admin/services/admin-skills.service.ts#L93), [admin-skills.service.ts:173](../../../server/src/modules/admin/services/admin-skills.service.ts#L173) |
 | Alias không tồn tại | 404 | `Không tìm thấy cách viết: ${key}` | [admin-skills.service.ts:123](../../../server/src/modules/admin/services/admin-skills.service.ts#L123) |
 | Alias đã thuộc kỹ năng đích | 400 | `Cách viết này đã thuộc kỹ năng đó.` | [admin-skills.service.ts:125](../../../server/src/modules/admin/services/admin-skills.service.ts#L125) |
