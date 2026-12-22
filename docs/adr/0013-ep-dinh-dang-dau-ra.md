@@ -78,3 +78,23 @@ Nên `bench-models.mjs` kiểm thêm hai thứ schema không bắt được: **c
    - `gemini`: khai `catalogId: 'google'` và `catalogModelId: (id) => id.replace(/^models\//, '')`.
    - `opencode-direct`: khai `catalogId: 'opencode'`.
 5. Model được ghim trực tiếp trong biến môi trường (`MODEL_ID`, `MODEL_FALLBACK_IDS`...) không bị bộ lọc này chặn — người dùng ghim model nào thì hệ thống tôn trọng model đó.
+
+#### Cập nhật 2026-12-22 — `gemini` khai `honorsResponseFormat: false`
+
+**Vì sao:** sau khi tài khoản Google của `agy` bị dựng tường xác minh (`VALIDATION_REQUIRED` từ `cloudcode-pa.googleapis.com`), lõi `gemini` gọi thẳng API bằng key là đường duy nhất còn lại tới đúng những model đó. Nhưng `gemini` chưa khai `honorsResponseFormat`, nên mặc định được hiểu là ép được `response_format` — và điều đó sai.
+
+**Số đo 2026-12-22**, prompt thật của `upskill.gaps` (33.386 ký tự, 26 tin, schema `upskillGapsSchema`):
+
+| Model | `response_format` | Nhồi schema vào prompt |
+|---|---|---|
+| `models/gemini-3.5-flash-lite` | hỏng 10,4s | **xong 2,9s** — in 9.852, out 1.066 |
+| `models/gemini-3.1-flash-lite` | hỏng 1,4s | **xong 4,9s** — in 9.852, out 1.079 |
+| `models/gemini-flash-lite-latest` | hỏng 1,3s | **xong 2,6s** — in 9.852, out 910 |
+
+Cả ba hỏng với *"response did not match schema"* ở đường thứ nhất và ra đúng object ở đường thứ hai.
+
+**Phần đắt hơn là streaming.** Dòng này còn kéo `canStream` xuống `false`, và đó mới là thứ cứu được tác vụ. Đã sập thật trên production cùng ngày: `POST /api/upskill/generate-stream` hỏng sau **2,0 giây** với đúng một lượt `ai_calls` (`gemini/models/gemini-flash-lite-latest`, `SCHEMA`, *"could not parse the response"*) — **không có lượt đổi chế độ, không có model kế tiếp**. Đúng luật đã ghi ở mục trên: hỏng SAU mảnh đầu thì hỏng hẳn, mà gemini ở chế độ `response_format` phát mảnh rồi mới vỡ lúc ghép. Người dùng mất cả chuỗi 49 mắt xích chỉ vì mắt xích đầu.
+
+**Hạn mức miễn phí** (đã khai trong `rateLimitFor`, đo lại 2026-12-22 vẫn đúng): `gemini-3.5-flash-lite` và `gemini-3.1-flash-lite` **15/phút, 500/ngày**; họ `-flash` và `-preview` chỉ **5/phút, 20/ngày** — cạn sau 10 báo cáo upskill, đừng dựa vào. `gemma-4-26b-a4b-it` rộng nhất: 30/phút, 14.400/ngày.
+
+Bể main và bể fast dùng CHUNG hũ hạn mức này. Một báo cáo upskill tốn 2 lượt; quét tin tốn 1 lượt mỗi tin, nên bật lại cron quét tin sẽ ăn phần lớn 500 lượt/ngày.

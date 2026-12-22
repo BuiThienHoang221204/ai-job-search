@@ -147,6 +147,22 @@ describe('Lõi omniroute — gateway không ép được response_format', () =>
     expect(kilo.honorsResponseFormat).toBeUndefined();
   });
 
+  test('gemini khai false: đo 22/12/2026 trên đúng tác vụ upskill.gaps', () => {
+    // Prompt thật 33.386 ký tự + schema upskillGapsSchema. Gửi kèm
+    // `response_format` thì gemini-3.5-flash-lite, gemini-3.1-flash-lite và
+    // gemini-flash-lite-latest đều trả về thứ không khớp schema; nhồi JSON
+    // Schema vào system prompt thì cả ba ra đúng trong 2,6-4,9 giây.
+    //
+    // Dòng này còn tắt streaming (canStream = honorsResponseFormat ||
+    // streamsJson === true). Đó mới là phần quan trọng: trên đường stream,
+    // lỗi parse bung ra LÚC ĐỌC stream, tức ngoài try/catch của `streamOnce`,
+    // nên cả việc đổi chế độ lẫn chuỗi dự phòng đều bị bỏ qua và một model
+    // hỏng là chết cả yêu cầu. Đã sập 22/12/2026: upskill qua
+    // `/upskill/generate-stream` hỏng sau 2,0 giây, chỉ một lượt gọi duy nhất.
+    expect(gemini.honorsResponseFormat).toBe(false);
+    expect(gemini.streamsJson).toBeUndefined();
+  });
+
   test('opencode cũng khai false: nay đi qua container bọc CLI, không còn gọi thẳng', () => {
     // Wrapper chỉ chuyển tiếp thân request kiểu OpenAI, không ép định dạng nào.
     expect(opencode.honorsResponseFormat).toBe(false);
