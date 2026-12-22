@@ -23,7 +23,12 @@ import {
 } from '@/modules/storage/storage.interface';
 import { EmailCodeService } from './email-code.service';
 import { GoogleAuthService } from './google-auth.service';
-import type { ChangePasswordDto, LoginDto, RegisterDto } from '../auth.dto';
+import type {
+  ChangePasswordDto,
+  LoginDto,
+  RegisterDto,
+  ResetPasswordDto,
+} from '../auth.dto';
 import {
   isAccessPayload,
   isRefreshPayload,
@@ -92,16 +97,20 @@ export class AuthService {
     });
     if (existing) throw new ConflictException('Email đã được đăng ký');
 
-    await this.emailCodes.start(dto.email, {
-      name: dto.name,
-      passwordHash: await hash(dto.password, BCRYPT_ROUNDS),
-      ref: dto.ref,
-    });
+    await this.emailCodes.start(
+      dto.email,
+      {
+        name: dto.name,
+        passwordHash: await hash(dto.password, BCRYPT_ROUNDS),
+        ref: dto.ref,
+      },
+      'SIGNUP',
+    );
     return { verificationRequired: true, email: dto.email };
   }
 
   async verifyCode(email: string, code: string): Promise<AuthResult> {
-    const pending = await this.emailCodes.consume(email, code);
+    const pending = await this.emailCodes.consume(email, code, 'SIGNUP');
     const now = new Date();
 
     if (!pending.passwordHash || !pending.name) {
@@ -143,6 +152,45 @@ export class AuthService {
     return { ...user, hasPassword: row?.passwordHash != null };
   }
 
+  async forgotPassword(email: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+    if (!user) return;
+    try {
+      await this.emailCodes.start(email, null, 'RESET');
+    } catch (error) {
+      this.logger.error(`Không gửi được mã đặt lại: ${messageOf(error)}`);
+    }
+  }
+
+  /** Đặt lại mật khẩu bằng mã 6 số: tiêu mã trước khi đụng tới tài khoản, tăng `tokenVersion` để thu hồi mọi phiên cũ, rồi ký lại token cho thiết bị vừa đặt lại. Nhập đúng mã cũng chứng minh sở hữu email nên đánh dấu đã xác minh. */
+  async resetPassword(dto: ResetPasswordDto): Promise<AuthResult> {
+    await this.emailCodes.consume(dto.email, dto.code, 'RESET');
+
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+      select: { id: true, emailVerifiedAt: true },
+    });
+    if (!user) {
+      throw new BadRequestException(
+        'Tài khoản này không còn tồn tại. Hãy đăng ký lại.',
+      );
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash: await hash(dto.newPassword, BCRYPT_ROUNDS),
+        tokenVersion: { increment: 1 },
+        emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
+      },
+      select: { id: true, email: true, name: true, tokenVersion: true },
+    });
+    return this.sign(updated, updated.tokenVersion);
+  }
+
   /** Đổi mật khẩu: tăng `tokenVersion` để thu hồi mọi phiên đã phát, rồi ký lại cặp token cho chính thiết bị đang gọi nên người đổi không bị đăng xuất theo. */
   async changePassword(
     userId: string,
@@ -175,13 +223,16 @@ export class AuthService {
       },
       select: { id: true, email: true, name: true, tokenVersion: true },
     });
+    await this.prisma.emailCode.deleteMany({
+      where: { email: updated.email, purpose: 'RESET' },
+    });
     return this.sign(updated, updated.tokenVersion);
   }
 
   async login(dto: LoginDto): Promise<AuthResult | VerificationRequired> {
     const user = await this.verifyCredentials(dto);
     if (!user.emailVerifiedAt) {
-      await this.emailCodes.start(user.email, null);
+      await this.emailCodes.start(user.email, null, 'SIGNUP');
       return { verificationRequired: true, email: user.email };
     }
     return this.sign(user, user.tokenVersion);

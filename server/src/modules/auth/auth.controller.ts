@@ -22,10 +22,12 @@ import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { Public } from '@/common/decorators/public.decorator';
 import {
   ChangePasswordDto,
+  ForgotPasswordDto,
   GoogleLoginDto,
   LoginDto,
   RegisterDto,
   ResendCodeDto,
+  ResetPasswordDto,
   VerifyCodeDto,
 } from './auth.dto';
 import { EmailCodeService } from './services/email-code.service';
@@ -134,6 +136,37 @@ export class AuthController {
     await this.auth.logout(cookies?.[AUTH_COOKIE]);
     clearAuthCookies(response);
     return { ok: true };
+  }
+
+  @Public()
+  @ThrottleMail()
+  @ApiOperation({
+    summary:
+      'Gửi mã đặt lại mật khẩu; trả như nhau dù email có tồn tại hay không',
+  })
+  @Post('forgot-password')
+  @HttpCode(202)
+  async forgotPassword(@Body() dto: ForgotPasswordDto) {
+    await this.auth.forgotPassword(dto.email);
+    return {
+      message:
+        'Nếu email này có tài khoản, chúng tôi đã gửi mã đặt lại mật khẩu. Hãy kiểm tra hộp thư.',
+    };
+  }
+
+  @Public()
+  @ThrottleAuth()
+  @ApiOperation({
+    summary:
+      'Đặt lại mật khẩu bằng mã 6 số, thu hồi mọi phiên cũ và đăng nhập luôn',
+  })
+  @Post('reset-password')
+  @HttpCode(200)
+  async resetPassword(
+    @Body() dto: ResetPasswordDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return issue(response, await this.auth.resetPassword(dto));
   }
 
   @ApiBearerAuth()

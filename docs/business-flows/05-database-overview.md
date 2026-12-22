@@ -5,7 +5,7 @@
 
 ## 1. Danh mục bảng
 
-PostgreSQL 17 + extension `vector` (pgvector) và `pg_trgm`. 31 model Prisma, khoá chính `cuid()` trừ khi ghi khác (`email_codes` khoá chính là `email`).
+PostgreSQL 17 + extension `vector` (pgvector) và `pg_trgm`. 31 model Prisma, khoá chính `cuid()` trừ khi ghi khác (`email_codes` khoá chính kép `[email, purpose]`).
 
 | # | Bảng (`@@map`) | Model | Nhóm | Module sở hữu | Mô tả |
 |---|---|---|---|---|---|
@@ -39,7 +39,7 @@ PostgreSQL 17 + extension `vector` (pgvector) và `pg_trgm`. 31 model Prisma, kh
 | 28 | `push_subscriptions` | PushSubscription | Phát triển | [upskill](./modules/upskill.md#11-database) | Thiết bị nhận thông báo đẩy |
 | 29 | `company_follows` | CompanyFollow | Ứng tuyển | [company-research](./modules/company-research.md#11-database) | Công ty người dùng theo dõi *(2026-10-26)* |
 | 30 | `usage_counters` | UsageCounter | Nền tảng | [cv-check](./modules/cv-check.md#11-database) | Bộ đếm hạn mức theo ngày (lượt AI của khách), không khoá ngoại *(2026-10-27)* |
-| 31 | `email_codes` | EmailCode | Danh tính | [auth](./modules/auth.md#11-database) | Mã xác minh email đang chờ; khoá chính là `email`, giữ sẵn `name`/`passwordHash`/`ref` của đăng ký chưa hoàn tất, không khoá ngoại *(2026-11-10)* |
+| 31 | `email_codes` | EmailCode | Danh tính | [auth](./modules/auth.md#11-database) | Mã 6 số đang chờ cho đăng ký (`SIGNUP`) và đặt lại mật khẩu (`RESET`); khoá chính kép `[email, purpose]` nên hai mục đích không đè nhau *(2026-12-22)*, giữ sẵn `name`/`passwordHash`/`ref` của đăng ký chưa hoàn tất, không khoá ngoại *(2026-11-10)* |
 | — | schema `pgboss` | (pg-boss) | Nền tảng | [platform-operations](./modules/platform-operations.md) | Bảng job/queue của pg-boss, không có model Prisma |
 
 ## 2. ER Diagram
@@ -109,7 +109,7 @@ Bảng không có khoá ngoại tới bảng khác: `occupation_crawls`, `compan
 | `upskill_reports` | `mode`, `status`, `jobId?`, `jobsAnalysed`, `hardGaps`, `synthesisedGaps`, `learningPlan`, `summary` — **không có `updatedAt`** | index `(userId, createdAt desc)` |
 | `learning_items` | `skillKey`, `skillName`, `status`, `steps Boolean[3]`, `days` | unique `(userId, skillKey)` |
 | `push_subscriptions` | `userId`, `endpoint`, `p256dh`, `auth` *(2026-10-23)* | unique `endpoint`, index `userId` |
-| `email_codes` | `email` (khoá chính), `codeHash`, `expiresAt`, `attempts`, `sentAt`, `name?`, `passwordHash?`, `ref?` *(2026-11-10)* | index `sentAt`; không khoá ngoại (đăng ký đang chờ chưa có user) |
+| `email_codes` | `email` + `purpose` (`SIGNUP`/`RESET`, khoá chính kép *(2026-12-22)*), `codeHash`, `expiresAt`, `attempts`, `sentAt`, `name?`, `passwordHash?`, `ref?` *(2026-11-10)* | index `sentAt`; không khoá ngoại (đăng ký đang chờ chưa có user) |
 | `ai_calls` | `userId?`, `purpose`, `provider`, `modelId`, `ok`, `failureKind`, `errorMessage`, `durationMs`, `inputTokens`, `outputTokens`, `cachedTokens`, `finishReason`, `responseText` (**dữ liệu cá nhân**) | index `createdAt desc`, `(purpose, ok)`, `userId` |
 | `queue_configs` | `queueName`, `concurrency` (mặc định 1), `serial`, `note` | `queueName` unique |
 

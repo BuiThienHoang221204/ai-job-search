@@ -84,6 +84,10 @@ Các mục §1 và §4 viết tay; §2 và §3 được sinh tự động từ f
 | BR-AUTH-36 | Đổi mật khẩu xác định tài khoản bằng `userId` trong token, không nhận email/id từ body *(2026-12-22)* | SV | 🔒 Cứng |
 | BR-AUTH-37 | Mật khẩu mới không được trùng mật khẩu hiện tại *(2026-12-22)* | SV | ✅ Mềm |
 | BR-AUTH-38 | `GET /auth/me` trả `hasPassword`; giao diện dùng nó để ẩn ô đổi mật khẩu với tài khoản chỉ-Google, nhưng chặn thật vẫn nằm ở service (400) chứ không ở giao diện *(2026-12-22)* | SV, GD | ✅ Mềm |
+| BR-AUTH-39 | `forgot-password` trả **202** và cùng một câu dù email có tài khoản hay không — không cho dò email nào đã đăng ký *(2026-12-22)* | SV | 🔒 Cứng |
+| BR-AUTH-40 | Mã đặt lại bị TIÊU trước khi tài khoản bị đụng tới; mã dùng một lần, TTL 10 phút, sai quá 5 lần thì chết *(2026-12-22)* | SV | 🔒 Cứng |
+| BR-AUTH-41 | Đặt lại mật khẩu tăng `tokenVersion` nên mọi phiên cũ mất hiệu lực, rồi ký lại token cho thiết bị vừa đặt *(2026-12-22)* | SV | ✅ Mềm |
+| BR-AUTH-42 | Nhập đúng mã đặt lại cũng chứng minh sở hữu email nên `emailVerifiedAt` được đặt nếu còn trống *(2026-12-22)* | SV | ✅ Mềm |
 
 ### Profile — Hồ sơ ứng viên — [modules/profile.md](./modules/profile.md#7-business-rules)
 
@@ -783,12 +787,16 @@ Không có rủi ro nào được xếp mức này.
 | [question-bank#R2](./modules/question-bank.md) | question-bank | Rủi ro pháp lý của dữ liệu nguồn `X_INTERVIEW` |
 | [salary#R1](./modules/salary.md) | salary | Dữ liệu lương của bên thứ ba được hiển thị công khai và mời Google index |
 
-### 🟡 Trung bình (38)
+### 🟡 Trung bình (42)
 
 | Mã | Module | Rủi ro |
 |---|---|---|
 | [auth#R2](./modules/auth.md) | auth | Refresh token không xoay vòng |
-| [auth#R3](./modules/auth.md) | auth | Chưa có quên mật khẩu |
+| [auth#R17](./modules/auth.md) | auth | Khoá chết đường khôi phục mật khẩu (đã thu hẹp 2026-12-22, CHƯA đóng) |
+| [auth#R18](./modules/auth.md) | auth | Không có trần số mã RESET theo email |
+| [auth#R19](./modules/auth.md) | auth | `consume` đánh giá mã trên bản đọc cũ của `attempts` |
+| [auth#R15](./modules/auth.md) | auth | `forgot-password` lộ email đã đăng ký qua THỜI GIAN phản hồi VÀ qua thông điệp lỗi |
+| [auth#R16](./modules/auth.md) | auth | Không gửi thư báo "mật khẩu vừa bị đổi" |
 | [auth#R6](./modules/auth.md) | auth | Throttle auth theo IP phụ thuộc `TRUST_PROXY`; không khoá theo tài khoản |
 | [auth#R8](./modules/auth.md) | auth | FE người dùng treo spinner khi `/auth/me` lỗi khác 401 |
 | [auth#R12](./modules/auth.md) | auth | Tài khoản tạo trước 2026-10-28 chưa có bằng chứng đồng ý |
@@ -904,11 +912,14 @@ Không có rủi ro nào được xếp mức này.
 | [platform-operations#R7](./modules/platform-operations.md) | platform-operations | Thử lại của pg-boss dựa hoàn toàn vào mặc định thư viện |
 | [platform-operations#R8](./modules/platform-operations.md) | platform-operations | Cờ "lượt trước còn chạy" của cron chỉ nằm trong bộ nhớ một tiến trình |
 
-### ✅ Đã sửa (20)
+### ✅ Đã sửa (23)
 
 | Mã | Module | Rủi ro |
 |---|---|---|
 | [auth#R1](./modules/auth.md) | auth | ✅ Đã sửa 2026-10-28: đăng xuất thu hồi token |
+| [auth#R3](./modules/auth.md) | auth | ✅ Đã sửa 2026-12-22: ba phần đều đã đóng |
+| [auth#R20](./modules/auth.md) | auth | ✅ Đã sửa 2026-12-22: dội thư không trần vào hộp thư người lạ qua đường ĐĂNG KÝ |
+| [auth#R21](./modules/auth.md) | auth | ✅ Đã sửa 2026-12-22: Resend hỏng biến `forgot-password` thành máy dò email |
 | [profile#R1](./modules/profile.md) | profile | `subOccupationCode` không được kiểm và có thể lệch với `occupationCode` |
 | [jobs#R1](./modules/jobs.md) | jobs | Bộ lọc "lương tối thiểu" và sắp xếp "Lương cao nhất" không có dữ liệu để chạy |
 | [job-scraping#R1](./modules/job-scraping.md) | job-scraping | Không có lương dạng số từ bất kỳ portal nào |

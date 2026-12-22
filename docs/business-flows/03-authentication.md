@@ -55,7 +55,7 @@ sequenceDiagram
 | Tài khoản hiện tại | `GET /api/auth/me` | Trả `{ id, email, name, role }` đọc tươi từ DB | Luồng F |
 | Xác minh email | `POST /api/auth/verify-code`, `POST /api/auth/resend-code` | **Đã có từ 2026-11-10** (xem hai dòng đầu bảng). Tài khoản mật khẩu tạo trước mốc đó có `emailVerifiedAt = null` và phải nhập mã ở lần đăng nhập tới | [ADR 0023](../adr/0023-xac-minh-email.md) |
 | Đổi mật khẩu (đã đăng nhập) | `POST /api/auth/change-password` | Đổi xong tăng `tokenVersion`: mọi phiên khác bị thu hồi, thiết bị hiện tại nhận cookie mới *(2026-12-22)* | [auth.md#luồng-l](./modules/auth.md) |
-| Quên mật khẩu | — | **Không tồn tại trong code** | [auth.md#R3](./modules/auth.md) |
+| Quên mật khẩu *(2026-12-22)* | `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` | Mã 6 số qua email (`purpose = RESET`, TTL 10 phút, sai quá 5 lần thì chết). Trả 202 cùng một câu dù email có tài khoản hay không. Đặt lại xong tăng `tokenVersion` và đăng nhập luôn. Tài khoản chỉ-Google dùng đường này để có mật khẩu lần đầu | [auth.md#luồng-m](./modules/auth.md) |
 
 ## 3. Xác thực mỗi request
 

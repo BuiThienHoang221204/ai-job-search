@@ -91,9 +91,15 @@ model User {
   @@map("users")
 }
 
-/// Mã 6 số gửi qua email, mỗi email tối đa một mã còn sống; gửi mã mới thì đè mã cũ. Có `passwordHash` là đăng ký đang chờ (chưa có User, tạo khi nhập đúng mã); không có là tài khoản mật khẩu cũ cần xác minh để đăng nhập.
+enum EmailCodePurpose {
+  SIGNUP
+  RESET
+}
+
+/// Mã 6 số gửi qua email. Mỗi cặp (email, purpose) tối đa một mã còn sống; gửi mã mới thì đè mã cũ của CÙNG mục đích. Có `passwordHash` là đăng ký đang chờ (chưa có User, tạo khi nhập đúng mã); không có là tài khoản mật khẩu cũ cần xác minh để đăng nhập, hoặc là mã đặt lại mật khẩu.
 model EmailCode {
-  email        String   @id
+  email        String
+  purpose      EmailCodePurpose @default(SIGNUP)
   codeHash     String
   expiresAt    DateTime
   attempts     Int      @default(0)
@@ -103,6 +109,7 @@ model EmailCode {
   ref          String?
   createdAt    DateTime @default(now())
 
+  @@id([email, purpose])
   @@index([sentAt])
   @@map("email_codes")
 }

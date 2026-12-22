@@ -72,7 +72,7 @@ describe('Đăng ký và đăng nhập có mã xác minh email', () => {
   test('mã hết hạn bị từ chối', async () => {
     await register().expect(202);
     await harness.prisma.emailCode.update({
-      where: { email: EMAIL },
+      where: { email_purpose: { email: EMAIL, purpose: 'SIGNUP' } },
       data: { expiresAt: new Date(Date.now() - 1000) },
     });
 
@@ -90,7 +90,7 @@ describe('Đăng ký và đăng nhập có mã xác minh email', () => {
     await resend().expect(400);
 
     await harness.prisma.emailCode.update({
-      where: { email: EMAIL },
+      where: { email_purpose: { email: EMAIL, purpose: 'SIGNUP' } },
       data: { sentAt: new Date(Date.now() - 61_000) },
     });
     await resend().expect(200);

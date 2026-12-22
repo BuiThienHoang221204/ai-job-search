@@ -72,6 +72,28 @@ export class ResendCodeDto {
   email!: string;
 }
 
+export class ForgotPasswordDto {
+  @Transform(normalizedEmail)
+  @IsEmail({}, { message: 'Email không hợp lệ' })
+  @MaxLength(254)
+  email!: string;
+}
+
+export class ResetPasswordDto {
+  @Transform(normalizedEmail)
+  @IsEmail({}, { message: 'Email không hợp lệ' })
+  @MaxLength(254)
+  email!: string;
+
+  @Matches(/^\d{6}$/, { message: 'Mã xác minh gồm 6 chữ số' })
+  code!: string;
+
+  @IsString()
+  @MinLength(8, { message: 'Mật khẩu tối thiểu 8 ký tự' })
+  @MaxLength(72, { message: 'Mật khẩu tối đa 72 ký tự' })
+  newPassword!: string;
+}
+
 export class GoogleLoginDto {
   @IsString()
   @MinLength(1, { message: 'Thiếu ID token' })

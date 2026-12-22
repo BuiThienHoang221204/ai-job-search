@@ -29,8 +29,20 @@ Hai cách cứng đã so: Clerk tạo user **sau** khi nhập đúng mã (đăng
 
 - Trước khi deploy phải kiểm tài khoản mật khẩu chưa xác minh trên production: tài khoản dùng email không có hộp thư thật (vd tài khoản admin nội bộ) sẽ không đăng nhập được nữa, cần đặt `emailVerifiedAt` bằng tay. `scripts/seed-demo.mjs` đặt sẵn `emailVerifiedAt` cho mọi tài khoản demo.
 - `resend-code` công khai nên cho biết một email đang có phiên xác minh hay không; chấp nhận vì `register` vốn đã trả 409 khi email có tài khoản.
-- Bảng không có cột mục đích. Làm quên mật khẩu thì thêm cột `purpose` (mã đăng ký không được dùng để đặt lại mật khẩu) lúc đó.
+- ~~Bảng không có cột mục đích.~~ ✅ **Đã làm 2026-12-22** — xem mục "Cột `purpose`" bên dưới.
 - Test ghim: `test/email-code.e2e-spec.ts`, ca liên kết Google trong `test/auth-google.e2e-spec.ts`, trần gửi lại trong `test/throttle.e2e-spec.ts`.
+
+## Cột `purpose` *(2026-12-22)*
+
+Làm quên mật khẩu buộc phải mở bảng ra, đúng như mục trên đã liệu trước.
+
+`email_codes` lấy `email` làm **khoá chính**, nên một email chỉ giữ được MỘT mã đang chờ. Người đang đăng ký dở mà bấm quên mật khẩu thì mã sau ghi đè mã trước — và tệ hơn, một mã lấy được ở luồng này sẽ dùng được ở luồng kia. Khoá chính nay là `[email, purpose]` với `purpose ∈ {SIGNUP, RESET}`, mặc định `SIGNUP` để dữ liệu cũ giữ nguyên nghĩa.
+
+Mọi truy vấn trong `EmailCodeService` đều mang `purpose`, kể cả hai lệnh ghi có điều kiện (`updateMany` tăng `attempts`, `deleteMany` tiêu mã) — thiếu một chỗ là mã của luồng này tiêu mất mã của luồng kia.
+
+Thời hạn, số lần thử và khoảng chờ gửi lại **giữ nguyên** cho cả hai mục đích: 10 phút, 5 lần, 60 giây. Mã 6 số chỉ có ~20 bit nên trần số lần thử mới là thứ giữ an toàn, không phải độ dài mã ([OWASP WSTG](https://pentest.y-security.de/Web%20Security%20Testing%20Guide/2022/04-Authentication_Testing/09-Testing_for_Weak_Password_Change_or_Reset_Functionalities)).
+
+Chọn mã 6 số thay vì link đặt lại: Careelot đã dùng mã cho đăng ký, thêm link là hai cơ chế cho một việc. Link cũng có điểm yếu riêng — phần mềm quét thư của doanh nghiệp bấm vào trước người dùng và tiêu mất link ([Drupal Password Reset Guard](https://www.drupal.org/node/3645940)).
 
 ## Nguồn
 

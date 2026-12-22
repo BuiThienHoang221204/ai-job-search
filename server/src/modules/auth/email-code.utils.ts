@@ -1,6 +1,15 @@
+import type { EmailCodePurpose } from '@/generated/prisma/enums';
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 
-export type CodePurpose = 'signup' | 'login';
+export type CodePurpose = 'signup' | 'login' | 'reset';
+
+export const mailPurpose = (
+  purpose: EmailCodePurpose,
+  passwordHash: string | null,
+): CodePurpose => {
+  if (purpose === 'RESET') return 'reset';
+  return passwordHash ? 'signup' : 'login';
+};
 
 export const newCode = (): string =>
   String(randomInt(0, 1_000_000)).padStart(6, '0');
@@ -32,7 +41,8 @@ export function codeMail(
   webUrl: string,
   supportEmail: string,
 ) {
-  const subject = `${code} là mã xác minh Careelot của bạn`;
+  let subject = `${code} là mã xác minh Careelot của bạn`;
+  let heading = 'Mã xác minh email của bạn';
   let lead =
     'Nhập mã dưới đây vào trang đăng ký Careelot để hoàn tất tạo tài khoản.';
   let ignore =
@@ -43,9 +53,17 @@ export function codeMail(
     ignore =
       'Không phải bạn đăng nhập? Hãy đổi mật khẩu Careelot vì có người đã biết mật khẩu của bạn.';
   }
+  if (purpose === 'reset') {
+    subject = `${code} là mã đặt lại mật khẩu Careelot của bạn`;
+    heading = 'Mã đặt lại mật khẩu của bạn';
+    lead =
+      'Nhập mã dưới đây vào trang đặt lại mật khẩu Careelot để chọn mật khẩu mới.';
+    ignore =
+      'Không phải bạn yêu cầu? Cứ bỏ qua thư này, mật khẩu của bạn vẫn giữ nguyên.';
+  }
   const expiry = `Mã có hiệu lực trong ${ttlMinutes} phút và chỉ dùng được một lần. Đừng chia sẻ mã này cho ai, kể cả người tự nhận là nhân viên Careelot.`;
   const text = [
-    'Mã xác minh email của bạn',
+    heading,
     '',
     lead,
     '',
@@ -66,7 +84,7 @@ export function codeMail(
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" style="max-width:560px;background:#FFFFFF;border:1px solid #ECECF0;border-radius:16px">
 <tr><td style="padding:40px 40px 32px;font-family:${FONT};color:#1D1D20">
 <img src="${webUrl}/email/careelot-logo.png" width="104" height="26" alt="Careelot" style="display:block;border:0;margin:0 0 32px">
-<h1 style="margin:0 0 12px;font-size:24px;line-height:1.3;font-weight:700;color:#1D1D20">Mã xác minh email của bạn</h1>
+<h1 style="margin:0 0 12px;font-size:24px;line-height:1.3;font-weight:700;color:#1D1D20">${heading}</h1>
 <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#3F3F46">${lead}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#F7F7FA" style="background:#F7F7FA;border:1px solid #ECECF0;border-radius:12px;padding:18px 0;font-family:Menlo,Consolas,monospace;font-size:34px;line-height:1;font-weight:700;letter-spacing:10px;color:#1D1D20">${code}</td></tr></table>
 <p style="margin:16px 0 0;font-size:12.5px;line-height:1.55;color:#71717A">${expiry}</p>
