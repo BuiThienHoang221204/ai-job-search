@@ -1,4 +1,8 @@
-FROM diegosouzapw/omniroute:latest
+# Ghim phiên bản, KHÔNG dùng `latest`. Ngày 18/12/2026 bản 3.8.55 đổi sang nền
+# không có `apt-get`, nên `playwright install --with-deps` chết với mã 127 và
+# chặn luôn bước deploy của cả backend. 3.8.54 là bản đã chạy ổn trước đó.
+# Nâng phiên bản thì đổi tay ở đây và xem CI xanh rồi mới merge.
+FROM diegosouzapw/omniroute:3.8.54
 
 USER root
 
