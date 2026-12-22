@@ -83,7 +83,7 @@ Hướng robust lâu dài cho portal đa ngành lớn: crawl THEO NHÃN (lượt
 
 `clusterProfiles` gom hồ sơ theo `subOccupationCode` (**danh mục 77 nghề**), lùi về `occupationCode` khi không suy ra được nghề cụ thể. Đây là cùng một bài học đã có ở `Job.subOccupationCode`: **tầng nhóm một mình không thu hẹp được** — đo 2026-08-24, riêng `IT` ôm 235/386 tin. Bên lọc đã sửa từ hồi đó, bên quét thì tới 2026-08-28 mới sửa.
 
-Gom theo 19 nhóm thì cả `IT_QA`, `IT_DEVOPS` và `IT_SECURITY` chung một từ khoá duy nhất (`mostCommon` của headline trong cụm), và hai nghề thua cuộc **không bao giờ được quét**. Đó là chỗ 100 hồ sơ bị nén xuống 19 truy vấn, chứ không phải ở số IP hay nơi chạy code.
+Gom theo 18 nhóm thì cả `IT_QA`, `IT_DEVOPS` và `IT_SECURITY` chung một từ khoá duy nhất (`mostCommon` của headline trong cụm), và hai nghề thua cuộc **không bao giờ được quét**. Đó là chỗ 100 hồ sơ bị nén xuống 18 truy vấn, chứ không phải ở số IP hay nơi chạy code.
 
 **Trần độ phủ là TAXONOMY, không phải số người dùng.** `SCRAPER_SYSTEM_QUERY_LIMIT` (nay **30**, chốt 2026-10-16 khi phát hiện `configuration.ts`, `.env.example` và vế dự phòng trong service mang ba số khác nhau) quyết định chu kỳ phủ: 77 nghề / 30 mỗi đêm ≈ **ba đêm** cho một vòng, xoay theo thứ tự cũ-trước của `OccupationCrawl.lastCrawledAt`. Muốn phủ nhanh hơn thì nâng biến đó, đừng đi tăng số nguồn quét.
 
