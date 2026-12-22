@@ -387,21 +387,18 @@ nhầm vào database thật là trao quyền admin cho bất kỳ ai đọc code
 Không có bước này thì trình duyệt chặn UI (HTTPS) gọi API (HTTP) — lỗi mixed
 content, không phải lỗi CORS, và console báo rất khó hiểu.
 
-Trỏ bản ghi DNS `api.careelot.com` → IP máy ảo, rồi:
+Cấu hình nằm ở [`server/Caddyfile`](../server/Caddyfile), dùng `152-69-221-106.sslip.io`:
+tên miền miễn phí tự trỏ về IP máy, nên không cần sửa DNS mà Let's Encrypt vẫn cấp
+chứng chỉ. Có tên miền riêng thì thay dòng đầu. **Chưa bật trên prod (2026-12-22)**:
+app vẫn nhận thẳng ở cổng 3000, đoạn Vercel → Oracle còn là HTTP.
 
-```bash
-sudo mkdir -p /etc/caddy && sudo nano /etc/caddy/Caddyfile
-```
-
-```
-api.careelot.com {
-    reverse_proxy 127.0.0.1:3000
-}
-```
+Trước khi chạy: mở cổng 80/443 ở Security List của Oracle VÀ iptables trên máy
+(hiện chỉ mở 22 và 3000). Không dùng `encode` trong Caddyfile — nén giữ đệm làm
+chậm các route stream NDJSON.
 
 ```bash
 docker run -d --name caddy --restart unless-stopped --network host \
-  -v /etc/caddy/Caddyfile:/etc/caddy/Caddyfile:ro \
+  -v /home/ubuntu/ai-job-search/server/Caddyfile:/etc/caddy/Caddyfile:ro \
   -v caddy_data:/data -v caddy_config:/config \
   caddy:2
 ```
@@ -413,7 +410,8 @@ Thêm `TRUST_PROXY=1` vào `server/.env` rồi khởi động lại app. Thiếu
 API thấy mọi request đến từ IP của Caddy: rate limit theo IP (đăng nhập 10
 lần/phút) thành trần chung của cả site.
 
-Kiểm: `curl https://api.careelot.com/api/health`
+Kiểm: `curl https://152-69-221-106.sslip.io/api/health`, rồi mới đổi `BACKEND_URL`
+trên Vercel sang địa chỉ đó và redeploy. Hỏng thì trả `BACKEND_URL` về giá trị cũ.
 
 ---
 
