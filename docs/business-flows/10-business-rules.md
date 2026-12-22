@@ -80,6 +80,10 @@ Các mục §1 và §4 viết tay; §2 và §3 được sinh tự động từ f
 | BR-AUTH-32 | Mã: 6 số, lưu HMAC, hạn 10 phút, tối đa 5 lần nhập sai, một lần dùng (xoá có điều kiện), gửi mã mới thì mã cũ chết; gửi lại sau 60 giây và tối đa 3 lượt/giờ/IP *(2026-11-10)* | DB, SV, GD | 🔒 Cứng |
 | BR-AUTH-33 | Đăng nhập Google (tạo mới hoặc liên kết vào tài khoản chưa xác minh) đặt `emailVerifiedAt` vì Google đã kiểm `email_verified` *(2026-11-10)* | SV | ✅ |
 | BR-AUTH-34 | Tài khoản mật khẩu cũ chưa xác minh: đăng nhập đúng mật khẩu trả 202 và gửi mã, chưa có phiên; tiện ích trả 403 tới khi xác minh trên web; migration tăng `tokenVersion` để thu hồi phiên đang mở của các tài khoản này *(2026-11-10)* | SV | 🔒 Cứng |
+| BR-AUTH-35 | Đổi mật khẩu luôn tăng `tokenVersion`: mọi phiên cũ mất hiệu lực, thiết bị đang gọi được cấp cặp token mới trong cùng response *(2026-12-22)* | SV | 🔒 Cứng |
+| BR-AUTH-36 | Đổi mật khẩu xác định tài khoản bằng `userId` trong token, không nhận email/id từ body *(2026-12-22)* | SV | 🔒 Cứng |
+| BR-AUTH-37 | Mật khẩu mới không được trùng mật khẩu hiện tại *(2026-12-22)* | SV | ✅ Mềm |
+| BR-AUTH-38 | `GET /auth/me` trả `hasPassword`; giao diện dùng nó để ẩn ô đổi mật khẩu với tài khoản chỉ-Google, nhưng chặn thật vẫn nằm ở service (400) chứ không ở giao diện *(2026-12-22)* | SV, GD | ✅ Mềm |
 
 ### Profile — Hồ sơ ứng viên — [modules/profile.md](./modules/profile.md#7-business-rules)
 
@@ -162,7 +166,7 @@ Các mục §1 và §4 viết tay; §2 và §3 được sinh tự động từ f
 | BR-JOB-21 | Khách chỉ thấy đoạn trích mô tả ≤ 300 ký tự, cắt ở ranh giới từ, kết thúc bằng `…`; yêu cầu tin hiện đủ nhưng đối chiếu với hồ sơ rỗng. | SV | ✅ |
 | BR-JOB-22 | Route khách và danh mục bộ lọc giới hạn 60 lượt/phút (đếm theo IP khi chưa đăng nhập). | GD | ✅ |
 | BR-JOB-23 | Phân trang danh sách tin: `limit` 1–100 (mặc định 20), `offset` 0–2.000 (trần riêng của tin, chặt hơn trần chung 100.000). | DTO | ✅ |
-| BR-JOB-24 | Danh mục bộ lọc luôn liệt kê đủ 34 tỉnh/thành và 19 nhóm ngành kể cả khi `count = 0`, kèm mục "Làm việc từ xa" (`REMOTE`). | SV | ✅ |
+| BR-JOB-24 | Danh mục bộ lọc luôn liệt kê đủ 34 tỉnh/thành và 18 nhóm ngành kể cả khi `count = 0`, kèm mục "Làm việc từ xa" (`REMOTE`). | SV | ✅ |
 | BR-JOB-25 | Tỉnh suy từ `location` bằng alias dài nhất trước; không suy được thì `null` và tin không xuất hiện khi lọc theo tỉnh (cố ý không đoán). | SV | ✅ |
 | BR-JOB-26 | Ngành suy theo thứ tự: từ khoá chính tiêu đề → nhãn portal → từ khoá dự phòng tiêu đề → thẻ → `OTHER`; "thương mại điện tử" đổi thành `ecommerce` trước khi so. Nhóm `DESIGN` xét TRƯỚC `IT` để "UI Designer (Mobile App)" không vào CNTT vì chữ "mobile" *(2026-10-25, số đo ở ADR 0007)*. Trong nhóm IT, nghề `IT_SUPPORT` xét SAU mọi nghề lập trình và nhận chức danh chung chung ("Nhân viên IT", "Trưởng nhóm IT", "IT Specialist"), để "Nhân Viên IT (Power Platform Developer)" vẫn là lập trình *(2026-10-25)*. Nghề `IT_GAME` (Lập trình game) xét ĐẦU nhóm IT để "Mobile Game Developer Fullstack" không vào Fullstack *(2026-10-25)*. | SV | ✅ |
 | BR-JOB-27 | Nghề con suy từ tiêu đề trước, rồi nhãn + thẻ; không đủ căn cứ thì `null`. | SV | ✅ |
@@ -784,7 +788,7 @@ Không có rủi ro nào được xếp mức này.
 | Mã | Module | Rủi ro |
 |---|---|---|
 | [auth#R2](./modules/auth.md) | auth | Refresh token không xoay vòng |
-| [auth#R3](./modules/auth.md) | auth | Chưa có quên/đổi mật khẩu |
+| [auth#R3](./modules/auth.md) | auth | Chưa có quên mật khẩu |
 | [auth#R6](./modules/auth.md) | auth | Throttle auth theo IP phụ thuộc `TRUST_PROXY`; không khoá theo tài khoản |
 | [auth#R8](./modules/auth.md) | auth | FE người dùng treo spinner khi `/auth/me` lỗi khác 401 |
 | [auth#R12](./modules/auth.md) | auth | Tài khoản tạo trước 2026-10-28 chưa có bằng chứng đồng ý |

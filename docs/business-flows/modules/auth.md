@@ -43,6 +43,7 @@
 | F12 | Xoá tài khoản và mọi dữ liệu của chính mình *(2026-10-28)* | USER | `DELETE /api/auth/account` |
 | F13 | Nhập mã 6 số gửi qua email để hoàn tất đăng ký hoặc đăng nhập tài khoản chưa xác minh *(2026-11-10)* | Khách | `POST /api/auth/verify-code` |
 | F14 | Gửi lại mã xác minh *(2026-11-10)* | Khách | `POST /api/auth/resend-code` |
+| F15 | Đổi mật khẩu và thu hồi mọi phiên khác *(2026-12-22)* | USER | `POST /api/auth/change-password` |
 | F7 | Xác thực mọi request (mặc định đóng) | Hệ thống | `JwtAuthGuard` + `JwtStrategy` |
 | F8 | Phân quyền theo vai trò | Hệ thống | `@Roles` + `RolesGuard` |
 | F9 | Giới hạn tần suất | Hệ thống | `UserThrottlerGuard` + `@ThrottleAuth/@ThrottleAi/@ThrottleScrape/@ThrottlePdf/@ThrottleMail` |
@@ -155,7 +156,9 @@
 
 **Preconditions:** access token hợp lệ (cookie hoặc Bearer).
 
-**Main Flow:** `GET /api/auth/me` → `JwtStrategy.validate` nạp `{ id, email, name, role }` tươi từ DB → controller trả nguyên `request.user` (**200**) ([auth.controller.ts:91](../../../server/src/modules/auth/auth.controller.ts#L91)).
+**Main Flow:** `GET /api/auth/me` → `JwtStrategy.validate` nạp `{ id, email, name, role }` tươi từ DB → `AuthService.me` đọc thêm một truy vấn `passwordHash` và trả kèm `hasPassword` (**200**) ([auth.controller.ts:170](../../../server/src/modules/auth/auth.controller.ts#L170), [auth.service.ts:138](../../../server/src/modules/auth/services/auth.service.ts#L138)) *(2026-12-22)*.
+
+`hasPassword = false` nghĩa là tài khoản chỉ đăng nhập bằng Google, chưa từng có mật khẩu: giao diện ẩn ô đổi mật khẩu và hiện lời giải thích thay thế ([change-password-card.tsx](../../../../ui-ai-job-search/app/dashboard/settings/change-password-card.tsx)). Cờ này chỉ để dựng giao diện — `POST /auth/change-password` vẫn tự chặn bằng 400, không tin vào giao diện.
 
 **Alternative Flow:** không có.
 
@@ -225,6 +228,25 @@
 - Gửi lại quá 3 lượt/giờ/IP → **429**. Resend lỗi → **500** (câu chung kèm `requestId`).
 
 **Postconditions:** hàng `email_codes` đã xoá; user có `emailVerifiedAt`. Hàng không bao giờ được dùng bị `RetentionService` xoá sau 1 ngày.
+
+### Luồng L — Đổi mật khẩu (F15) *(2026-12-22)*
+
+**Preconditions:** đã đăng nhập, và tài khoản có `passwordHash` (tài khoản chỉ-Google không có).
+
+**Main Flow:**
+1. `POST /api/auth/change-password` `{ currentPassword, newPassword }`; throttle 10/phút ([auth.controller.ts:144](../../../server/src/modules/auth/auth.controller.ts#L144)).
+2. `ChangePasswordDto`: `newPassword` 8–72 ký tự, `currentPassword` tối đa 72 ký tự ([auth.dto.ts:47](../../../server/src/modules/auth/auth.dto.ts#L47)).
+3. Đọc user theo `userId` lấy từ token, **không** theo email trong body — không có tham số nào của client chọn được tài khoản ([auth.service.ts:151](../../../server/src/modules/auth/services/auth.service.ts#L151)).
+4. `bcrypt.compare(currentPassword, passwordHash)` sai → 401.
+5. Mật khẩu mới trùng mật khẩu hiện tại → 400, tránh người dùng tưởng đã đổi.
+6. Ghi `passwordHash` mới (bcrypt cost 12) **và** `tokenVersion: { increment: 1 }` trong cùng một lệnh `update` ([auth.service.ts:170](../../../server/src/modules/auth/services/auth.service.ts#L170)).
+7. Ký lại cặp token với `ver` mới và đặt cookie, trả **200** `{ user }`.
+
+**Vì sao bước 6 và 7 đi liền nhau:** tăng `tokenVersion` thu hồi MỌI token đã phát, kể cả của chính thiết bị đang gọi. Thiếu bước 7 thì người vừa đổi mật khẩu bị đăng xuất ngay — đúng thứ `test/auth-change-password.e2e-spec.ts` ghim.
+
+**Failure Flow:** không có token → 401 (guard toàn cục, route không `@Public`). Tài khoản chỉ-Google → 400 `Tài khoản của bạn đăng nhập bằng Google nên chưa có mật khẩu để đổi.`
+
+**Postconditions:** `passwordHash` đổi, `tokenVersion` tăng 1; mọi phiên trên thiết bị khác bị vô hiệu ở request kế tiếp; thiết bị hiện tại nhận cặp cookie mới.
 
 ### Luồng J — Chặn giao diện theo phiên (F10, F11)
 
@@ -365,6 +387,10 @@ sequenceDiagram
 | BR-AUTH-32 | Mã: 6 số, lưu HMAC, hạn 10 phút, tối đa 5 lần nhập sai, một lần dùng (xoá có điều kiện), gửi mã mới thì mã cũ chết; gửi lại sau 60 giây và tối đa 3 lượt/giờ/IP *(2026-11-10)* | DB, SV, GD | 🔒 Cứng | [email-code.service.ts](../../../server/src/modules/auth/services/email-code.service.ts) |
 | BR-AUTH-33 | Đăng nhập Google (tạo mới hoặc liên kết vào tài khoản chưa xác minh) đặt `emailVerifiedAt` vì Google đã kiểm `email_verified` *(2026-11-10)* | SV | ✅ | [auth.service.ts](../../../server/src/modules/auth/services/auth.service.ts) |
 | BR-AUTH-34 | Tài khoản mật khẩu cũ chưa xác minh: đăng nhập đúng mật khẩu trả 202 và gửi mã, chưa có phiên; tiện ích trả 403 tới khi xác minh trên web; migration tăng `tokenVersion` để thu hồi phiên đang mở của các tài khoản này *(2026-11-10)* | SV | 🔒 Cứng | [auth.service.ts](../../../server/src/modules/auth/services/auth.service.ts) |
+| BR-AUTH-35 | Đổi mật khẩu luôn tăng `tokenVersion`: mọi phiên cũ mất hiệu lực, thiết bị đang gọi được cấp cặp token mới trong cùng response *(2026-12-22)* | SV | 🔒 Cứng | [auth.service.ts:174](../../../server/src/modules/auth/services/auth.service.ts#L174) |
+| BR-AUTH-36 | Đổi mật khẩu xác định tài khoản bằng `userId` trong token, không nhận email/id từ body *(2026-12-22)* | SV | 🔒 Cứng | [auth.service.ts:151](../../../server/src/modules/auth/services/auth.service.ts#L151) |
+| BR-AUTH-37 | Mật khẩu mới không được trùng mật khẩu hiện tại *(2026-12-22)* | SV | ✅ Mềm | [auth.service.ts:164](../../../server/src/modules/auth/services/auth.service.ts#L164) |
+| BR-AUTH-38 | `GET /auth/me` trả `hasPassword`; giao diện dùng nó để ẩn ô đổi mật khẩu với tài khoản chỉ-Google, nhưng chặn thật vẫn nằm ở service (400) chứ không ở giao diện *(2026-12-22)* | SV, GD | ✅ Mềm | [auth.service.ts:138](../../../server/src/modules/auth/services/auth.service.ts#L138) |
 
 > Các quy tắc **xuyên suốt** (mặc định đóng bằng `JwtAuthGuard` toàn cục + `@Public`; `RolesGuard` toàn cục + `@Roles('ADMIN')`; throttle mặc định 120/phút đếm theo user hoặc IP; ValidationPipe whitelist/forbidNonWhitelisted) được agent chính đánh mã `BR-SYS-nn`; ở đây chỉ mô tả cơ chế (§4 Luồng G, H, I).
 
@@ -383,6 +409,8 @@ Mọi DTO chạy qua `ValidationPipe({ whitelist, transform, forbidNonWhiteliste
 | email | `Transform` trim + lowercase; `@IsEmail` | RegisterDto | `Email Email không hợp lệ` |
 | email | `Transform` trim + lowercase; `@IsEmail`, `@MaxLength(254)` | VerifyCodeDto, ResendCodeDto | `Email không hợp lệ` *(2026-11-10)* |
 | code | `@Matches(/^\d\{6\}$/)` | VerifyCodeDto | `Mã xác minh gồm 6 chữ số` *(2026-11-10)* |
+| currentPassword | `@IsString`, `@MaxLength(72)` | ChangePasswordDto | `Mật khẩu hiện tại phải là chuỗi ký tự` / `Mật khẩu hiện tại Mật khẩu tối đa 72 ký tự` *(2026-12-22)* |
+| newPassword | `@IsString`, `@MinLength(8)`, `@MaxLength(72)` | ChangePasswordDto | `Mật khẩu mới Mật khẩu tối thiểu 8 ký tự` / `… tối đa 72 ký tự` *(2026-12-22)* |
 | password | `@IsString`, `@MinLength(8)`, `@MaxLength(72)` | RegisterDto | `Mật khẩu phải là chuỗi ký tự` / `Mật khẩu Mật khẩu tối thiểu 8 ký tự` / `Mật khẩu Mật khẩu tối đa 72 ký tự` |
 | name | `@IsString`, `@MinLength(1)`, `@MaxLength(200)` | RegisterDto | `Họ tên phải là chuỗi ký tự` / `Họ tên Tên không được để trống` / `Họ tên Tên tối đa 200 ký tự` |
 | (trường lạ) | forbidNonWhitelisted | ValidationPipe | `<Nhãn> không phải là trường hợp lệ` |
@@ -417,9 +445,10 @@ Mọi DTO chạy qua `ValidationPipe({ whitelist, transform, forbidNonWhiteliste
 | POST | `/api/auth/google` | Public | Đăng nhập/đăng ký/liên kết Google | `AuthController#google` | `AuthService.loginWithGoogle`, `GoogleAuthService.verify` | `GoogleLoginDto` | 200 `{ user }` + 2 cookie |
 | POST | `/api/auth/refresh` | Public (cần cookie refresh) | Đổi refresh lấy cặp token mới | `AuthController#refresh` | `AuthService.refresh` | — (cookie `aijob_refresh`) | 200 `{ user }` + 2 cookie |
 | POST | `/api/auth/logout` | Public | Xoá cookie phiên trên trình duyệt này | `AuthController#logout` | — | — | 200 `{ ok: true }` + xoá 2 cookie |
-| GET | `/api/auth/me` | USER/ADMIN | Lấy tài khoản hiện tại kèm vai trò | `AuthController#me` | `JwtStrategy.validate` | — | 200 `{ id, email, name, role }` |
+| GET | `/api/auth/me` | USER/ADMIN | Lấy tài khoản hiện tại kèm vai trò và `hasPassword` | `AuthController#me` | `JwtStrategy.validate`, `AuthService.me` | — | 200 `{ id, email, name, role, hasPassword }` *(2026-12-22)* |
 | POST | `/api/auth/verify-code` | Public | Nhập mã: tạo tài khoản (đăng ký) hoặc xác minh tài khoản cũ, rồi đăng nhập *(2026-11-10)* | `AuthController#verifyCode` | `AuthService.verifyCode`, `EmailCodeService.consume` | `VerifyCodeDto` | 200 `{ user }` + 2 cookie |
 | POST | `/api/auth/resend-code` | Public | Gửi lại mã *(2026-11-10)* | `AuthController#resendCode` | `EmailCodeService.resend` | `ResendCodeDto` | 200 `{ ok: true }` |
+| POST | `/api/auth/change-password` | USER/ADMIN | Đổi mật khẩu, thu hồi phiên khác *(2026-12-22)* | `AuthController#changePassword` | `AuthService.changePassword` | `ChangePasswordDto` | 200 `{ user }` + 2 cookie mới |
 | DELETE | `/api/auth/account` | USER | Xoá tài khoản và mọi dữ liệu *(2026-10-28)* | `AuthController#deleteAccount` | `AuthService.deleteAccount` | — | 200 `{ ok: true }` + xoá 2 cookie |
 
 **Endpoint ở module khác tác động lên module này**
@@ -522,6 +551,9 @@ stateDiagram-v2
 | Thiếu cookie refresh | 401 | `Thiếu refresh token` | [auth.service.ts:114](../../../server/src/modules/auth/services/auth.service.ts#L114) |
 | Refresh rác/hết hạn/sai `typ` | 401 | `Refresh token không hợp lệ` | [auth.service.ts:123](../../../server/src/modules/auth/services/auth.service.ts#L123) |
 | User không còn hoặc đã bị thu hồi phiên | 401 | `Phiên đăng nhập đã kết thúc` | [auth.service.ts:136](../../../server/src/modules/auth/services/auth.service.ts#L136) |
+| Đổi mật khẩu: sai mật khẩu hiện tại | 401 | `Mật khẩu hiện tại không đúng` | [auth.service.ts:162](../../../server/src/modules/auth/services/auth.service.ts#L162) |
+| Đổi mật khẩu: tài khoản chỉ đăng nhập Google | 400 | `Tài khoản của bạn đăng nhập bằng Google nên chưa có mật khẩu để đổi.` | [auth.service.ts:158](../../../server/src/modules/auth/services/auth.service.ts#L158) |
+| Đổi mật khẩu: mật khẩu mới trùng mật khẩu cũ | 400 | `Mật khẩu mới trùng mật khẩu hiện tại. Hãy chọn mật khẩu khác.` | [auth.service.ts:166](../../../server/src/modules/auth/services/auth.service.ts#L166) |
 | Route cần đăng nhập mà token thiếu/sai/hết hạn/bị thu hồi | 401 | `Bạn cần đăng nhập để tiếp tục, hoặc phiên đăng nhập đã hết hạn.` | [jwt-auth.guard.ts:10](../../../server/src/common/guards/jwt-auth.guard.ts#L10) |
 | Nhập sai mã *(2026-11-10)* | 400 | `Mã không đúng. Bạn còn N lần thử.` | [email-code.service.ts](../../../server/src/modules/auth/services/email-code.service.ts) |
 | Mã hết hạn / sai quá 5 lần / đã dùng *(2026-11-10)* | 400 | `Mã này đã hết hạn hoặc bị nhập sai quá 5 lần nên không dùng được nữa. Gửi mã mới để tiếp tục.` (kèm `reason: 'CODE_EXPIRED'`) | [email-code.service.ts](../../../server/src/modules/auth/services/email-code.service.ts) |
@@ -569,7 +601,7 @@ Thư chứa mã xác minh qua Resend (Luồng K): gửi khi đăng ký bằng m�
 - Vấn đề cũ: logout chỉ xoá cookie, refresh token lộ ra dùng được tới 7 ngày dù đã đăng xuất (pentest black-box xác nhận trên prod).
 - Đã sửa: `AuthService.logout` tăng `tokenVersion` từ access token gửi kèm, thu hồi mọi phiên. Test ở [auth-refresh.e2e-spec.ts](../../../server/test/auth-refresh.e2e-spec.ts).
 - Hệ quả hành vi: đăng xuất ở một máy giờ cắt phiên trên MỌI máy (chủ đích, đổi so với trước).
-- Rủi ro còn lại 🟢: nếu access token đã hết hạn đúng lúc bấm đăng xuất thì không tăng được `tokenVersion`, refresh cũ còn sống tới khi hết hạn. Hiếm, và vẫn chưa có đổi/quên mật khẩu.
+- Rủi ro còn lại 🟢: nếu access token đã hết hạn đúng lúc bấm đăng xuất thì không tăng được `tokenVersion`, refresh cũ còn sống tới khi hết hạn. Hiếm. Từ 2026-12-22 đã có đổi mật khẩu khi đang đăng nhập (Luồng L); quên mật khẩu thì vẫn chưa.
 
 **R2 — Refresh token không xoay vòng.** Mức đề xuất: 🟡
 - Mô tả: mỗi lần refresh phát refresh mới nhưng cái cũ vẫn hợp lệ tới hết hạn; không phát hiện tái sử dụng.
@@ -577,11 +609,11 @@ Thư chứa mã xác minh qua Resend (Luồng K): gửi khi đăng ký bằng m�
 - Tác động: kẻ giữ một refresh token cũ có thể tự gia hạn song song với chủ tài khoản suốt 7 ngày mỗi lần.
 - Đề xuất: lưu `jti`/phiên refresh hoặc tăng `tokenVersion` khi phát hiện refresh cũ bị dùng lại.
 
-**R3 — Chưa có quên/đổi mật khẩu.** Mức đề xuất: 🟡 — phần xác minh email ✅ **Đã sửa 2026-11-10**: tài khoản mật khẩu chỉ tạo được khi nhập đúng mã gửi tới email (Luồng K), tài khoản cũ phải nhập mã ở lần đăng nhập tới.
-- Mô tả: đăng ký không cần xác minh email; tài khoản đã liên kết Google mất đăng nhập mật khẩu vĩnh viễn; người quên mật khẩu không có đường khôi phục (FE cài đặt cũng ghi "backend chưa có endpoint cập nhật").
-- Bằng chứng: [auth.controller.ts](../../../server/src/modules/auth/auth.controller.ts) chỉ có 6 route; [settings-view.tsx:60](../../../../ui-ai-job-search/app/dashboard/settings/settings-view.tsx#L60).
-- Tác động: người dùng mật khẩu quên mật khẩu là mất tài khoản (trừ khi email là Gmail để đăng nhập Google — khi đó mật khẩu bị xoá).
-- Đề xuất: thêm luồng đặt lại mật khẩu qua email hoặc ít nhất đổi mật khẩu khi đang đăng nhập.
+**R3 — Chưa có quên mật khẩu.** Mức đề xuất: 🟡 — hai phần đã đóng: xác minh email ✅ **Đã sửa 2026-11-10** (tài khoản mật khẩu chỉ tạo được khi nhập đúng mã, Luồng K); đổi mật khẩu khi đang đăng nhập ✅ **Đã sửa 2026-12-22** (Luồng L, `POST /api/auth/change-password`, [ChangePasswordCard](../../../../ui-ai-job-search/app/dashboard/settings/change-password-card.tsx)).
+- Mô tả (phần CÒN LẠI): người quên mật khẩu không có đường khôi phục. Tài khoản đã liên kết Google mất đăng nhập mật khẩu vĩnh viễn.
+- Bằng chứng: [auth.controller.ts](../../../server/src/modules/auth/auth.controller.ts) có 10 route, không route nào đặt lại mật khẩu; `email_codes` chưa có cột `purpose` nên mã đăng ký và mã đặt lại chưa phân biệt được ([ADR 0023](../../adr/0023-xac-minh-email.md)).
+- Tác động: người dùng chỉ-mật-khẩu quên mật khẩu là mất tài khoản. Trên prod 2026-12-22: 8/18 tài khoản chỉ có mật khẩu, không liên kết Google — không có đường cứu nào.
+- Đề xuất: thêm `purpose` vào `email_codes` rồi mở `forgot-password` + `reset-password` (`@Public` nên cần `@Throttle` riêng; `forgot-password` là vector dội thư). Mã đăng ký tuyệt đối không được dùng để đặt lại mật khẩu.
 
 **R4 — Giới hạn 72 tính theo ký tự, bcrypt cắt theo 72 byte.** Mức đề xuất: 🟢
 - Mô tả: `@MaxLength(72)` đếm ký tự; mật khẩu tiếng Việt có dấu (2–3 byte/ký tự) dưới 72 ký tự vẫn có thể vượt 72 byte và phần đuôi bị bỏ qua khi băm.

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Inject,
@@ -9,6 +10,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { compare, hash } from 'bcryptjs';
+import type { AuthUser } from '@/common/types/auth-user';
 import { messageOf } from '@/common/error-message';
 import { isUniqueViolation } from '@/prisma/prisma-errors';
 import { PrismaService } from '@/prisma/prisma.service';
@@ -21,7 +23,7 @@ import {
 } from '@/modules/storage/storage.interface';
 import { EmailCodeService } from './email-code.service';
 import { GoogleAuthService } from './google-auth.service';
-import type { LoginDto, RegisterDto } from '../auth.dto';
+import type { ChangePasswordDto, LoginDto, RegisterDto } from '../auth.dto';
 import {
   isAccessPayload,
   isRefreshPayload,
@@ -131,6 +133,49 @@ export class AuthService {
         throw error;
       });
     return this.sign(user, user.tokenVersion);
+  }
+
+  async me(user: AuthUser): Promise<AuthUser & { hasPassword: boolean }> {
+    const row = await this.prisma.user.findUnique({
+      where: { id: user.id },
+      select: { passwordHash: true },
+    });
+    return { ...user, hasPassword: row?.passwordHash != null };
+  }
+
+  /** Đổi mật khẩu: tăng `tokenVersion` để thu hồi mọi phiên đã phát, rồi ký lại cặp token cho chính thiết bị đang gọi nên người đổi không bị đăng xuất theo. */
+  async changePassword(
+    userId: string,
+    dto: ChangePasswordDto,
+  ): Promise<AuthResult> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, name: true, passwordHash: true },
+    });
+    if (!user) throw new UnauthorizedException('Phiên đăng nhập đã kết thúc');
+    if (!user.passwordHash) {
+      throw new BadRequestException(
+        'Tài khoản của bạn đăng nhập bằng Google nên chưa có mật khẩu để đổi.',
+      );
+    }
+    if (!(await compare(dto.currentPassword, user.passwordHash))) {
+      throw new UnauthorizedException('Mật khẩu hiện tại không đúng');
+    }
+    if (await compare(dto.newPassword, user.passwordHash)) {
+      throw new BadRequestException(
+        'Mật khẩu mới trùng mật khẩu hiện tại. Hãy chọn mật khẩu khác.',
+      );
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        passwordHash: await hash(dto.newPassword, BCRYPT_ROUNDS),
+        tokenVersion: { increment: 1 },
+      },
+      select: { id: true, email: true, name: true, tokenVersion: true },
+    });
+    return this.sign(updated, updated.tokenVersion);
   }
 
   async login(dto: LoginDto): Promise<AuthResult | VerificationRequired> {

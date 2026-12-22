@@ -54,7 +54,8 @@ sequenceDiagram
 | Đăng xuất | `POST /api/auth/logout` | `@Public`; xoá hai cookie **và** tăng `tokenVersion` để thu hồi token đã phát *(2026-10-28)* | Luồng E |
 | Tài khoản hiện tại | `GET /api/auth/me` | Trả `{ id, email, name, role }` đọc tươi từ DB | Luồng F |
 | Xác minh email | `POST /api/auth/verify-code`, `POST /api/auth/resend-code` | **Đã có từ 2026-11-10** (xem hai dòng đầu bảng). Tài khoản mật khẩu tạo trước mốc đó có `emailVerifiedAt = null` và phải nhập mã ở lần đăng nhập tới | [ADR 0023](../adr/0023-xac-minh-email.md) |
-| Đổi mật khẩu / quên mật khẩu | — | **Không tồn tại trong code** | [auth.md#R3](./modules/auth.md) |
+| Đổi mật khẩu (đã đăng nhập) | `POST /api/auth/change-password` | Đổi xong tăng `tokenVersion`: mọi phiên khác bị thu hồi, thiết bị hiện tại nhận cookie mới *(2026-12-22)* | [auth.md#luồng-l](./modules/auth.md) |
+| Quên mật khẩu | — | **Không tồn tại trong code** | [auth.md#R3](./modules/auth.md) |
 
 ## 3. Xác thực mỗi request
 
@@ -116,7 +117,7 @@ Nguồn từng dòng: [auth.md §13](./modules/auth.md#13-exceptions).
 | ✅ Đăng xuất thu hồi token *(2026-10-28)* | Tăng `tokenVersion` có điều kiện; `auth.md#R1` đã đóng |
 | ⚠️ Refresh không xoay vòng | [auth.md#R2](./modules/auth.md) — 🟡 |
 | ✅ Bắt buộc xác minh email khi đăng ký bằng mật khẩu *(2026-11-10)* | Mã 6 số, lưu HMAC, 10 phút, 5 lần thử; tài khoản chỉ tồn tại sau khi nhập đúng ([ADR 0023](../adr/0023-xac-minh-email.md)) |
-| ⚠️ Không đặt lại mật khẩu; liên kết Google xoá mật khẩu vĩnh viễn | [auth.md#R3](./modules/auth.md) — 🟡 |
+| ⚠️ Không đặt lại mật khẩu khi quên (đổi mật khẩu lúc đang đăng nhập thì có, từ 2026-12-22); liên kết Google xoá mật khẩu vĩnh viễn | [auth.md#R3](./modules/auth.md) — 🟡 |
 | ⚠️ Throttle đăng nhập chỉ theo IP, phụ thuộc `TRUST_PROXY` đúng | [auth.md#R6](./modules/auth.md) — 🟡 |
 | ⚠️ `MaxLength(72)` đếm ký tự, bcrypt cắt 72 **byte** (chữ có dấu chiếm 2–3 byte) | [auth.md#R4](./modules/auth.md) — 🟢 |
 | ℹ️ CSRF | Dựa vào `sameSite=lax` + CORS `origin` cụ thể với `credentials: true` ([main.ts](../../server/src/main.ts)); không có token CSRF riêng |

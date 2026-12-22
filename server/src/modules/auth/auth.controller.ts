@@ -21,6 +21,7 @@ import {
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { Public } from '@/common/decorators/public.decorator';
 import {
+  ChangePasswordDto,
   GoogleLoginDto,
   LoginDto,
   RegisterDto,
@@ -136,6 +137,21 @@ export class AuthController {
   }
 
   @ApiBearerAuth()
+  @ThrottleAuth()
+  @ApiOperation({
+    summary: 'Đổi mật khẩu, thu hồi mọi phiên khác và cấp lại token',
+  })
+  @Post('change-password')
+  @HttpCode(200)
+  async changePassword(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: ChangePasswordDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return issue(response, await this.auth.changePassword(user.id, dto));
+  }
+
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Xoá tài khoản và mọi dữ liệu của người gọi' })
   @Delete('account')
   @HttpCode(200)
@@ -152,7 +168,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Lấy thông tin tài khoản hiện tại' })
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
-    return user;
+    return this.auth.me(user);
   }
 }
 

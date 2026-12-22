@@ -44,6 +44,17 @@ export class LoginDto {
   password!: string;
 }
 
+export class ChangePasswordDto {
+  @IsString()
+  @MaxLength(72, { message: 'Mật khẩu tối đa 72 ký tự' })
+  currentPassword!: string;
+
+  @IsString()
+  @MinLength(8, { message: 'Mật khẩu tối thiểu 8 ký tự' })
+  @MaxLength(72, { message: 'Mật khẩu tối đa 72 ký tự' })
+  newPassword!: string;
+}
+
 export class VerifyCodeDto {
   @Transform(normalizedEmail)
   @IsEmail({}, { message: 'Email không hợp lệ' })

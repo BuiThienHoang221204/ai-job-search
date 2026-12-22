@@ -11,7 +11,7 @@
 | Hồ sơ ứng viên | Bảng `profiles`: danh tính, kỹ năng, kinh nghiệm, định hướng, lương. Thay cho các placeholder `[YOUR_*]` trong khung prompt | [profile](./modules/profile.md) |
 | Chọn nhanh (Quick start) | Bước bắt buộc chọn **ngành**, **nghề**, **cấp bậc** khi hồ sơ chưa có ngành | [profile](./modules/profile.md) |
 | Mức hoàn thiện hồ sơ | `completion`, % của 13 trường; \< 30 thì không được đối chiếu/chấm tự động | [profile](./modules/profile.md) |
-| Ngành / Nhóm ngành | `occupationCode` (19 nhóm, vd `IT`) — suy từ chức danh + kỹ năng hoặc chọn nhanh | [jobs](./modules/jobs.md) |
+| Ngành / Nhóm ngành | `occupationCode` (18 nhóm, vd `IT`) — suy từ chức danh + kỹ năng hoặc chọn nhanh | [jobs](./modules/jobs.md) |
 | Nghề | `subOccupationCode` (vd `IT_BACKEND`); `<NHÓM>_OTHER` là "Khác" | [jobs](./modules/jobs.md) |
 | Cấp bậc | `JobSeniority` | [jobs](./modules/jobs.md) |
 | Đọc CV / Agent 1 | Nộp PDF → model đề xuất bản nháp hồ sơ → người dùng duyệt rồi áp dụng. "AI đề xuất, người dùng chốt" | [cv-import](./modules/cv-import.md) |

@@ -3,6 +3,8 @@ import { BadRequestException, type ValidationError } from '@nestjs/common';
 export const FIELD_LABELS: Record<string, string> = {
   email: 'Email',
   password: 'Mật khẩu',
+  currentPassword: 'Mật khẩu hiện tại',
+  newPassword: 'Mật khẩu mới',
   name: 'Họ tên',
   headline: 'Chức danh',
   summary: 'Giới thiệu bản thân',

@@ -150,6 +150,7 @@ def norm_url(u):
 
 OWN = {
     "GET /api/auth/me": "token → chính mình",
+    "POST /api/auth/change-password": "token → chính mình",
     "GET /api/profile": "`userId` từ token (upsert)",
     "PUT /api/profile": "`userId` từ token",
     "POST /api/profile/skills": "`userId` từ token",
@@ -230,6 +231,7 @@ THR = {
     "POST /api/auth/refresh": "ThrottleAuth 10/phút",
     "POST /api/auth/verify-code": "ThrottleAuth 10/phút + 5 lần sai mỗi mã",
     "POST /api/auth/resend-code": "ThrottleMail 3/giờ + cách 60 giây",
+    "POST /api/auth/change-password": "ThrottleAuth 10/phút",
     "POST /api/profile-drafts/cv/upload-url": "ThrottleAi 10/phút",
     "POST /api/profile-drafts/cv": "ThrottleAi 10/phút",
     "POST /api/profile-drafts/:id/synthesize-stream": "ThrottleAi 10/phút",
